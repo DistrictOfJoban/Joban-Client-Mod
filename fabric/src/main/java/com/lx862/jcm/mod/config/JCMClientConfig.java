@@ -68,7 +68,7 @@ public class JCMClientConfig extends ReflectiveConfig {
 
         @Comment("Rail Culling Improvements")
         @ChangeWarning(folk.sisby.kaleido.lib.quiltconfig.api.metadata.ChangeWarning.Type.Experimental)
-        public final TrackedValue<Boolean> railCullingImprovement = value(false);
+        public final TrackedValue<Boolean> railCullPatch = value(true);
     }
 
     public static void init() {
