@@ -5,6 +5,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.lx862.jcm.mapping.LoaderImplClient;
 import com.lx862.jcm.mod.config.JCMClientConfig;
 import com.lx862.jcm.mod.extra.JCMPatchForMTR;
+import com.lx862.jcm.mod.util.JCMLogger;
 import org.mtr.core.data.Rail;
 import org.mtr.core.data.RailMath;
 import org.mtr.libraries.com.logisticscraft.occlusionculling.OcclusionCullingInstance;
@@ -82,26 +83,29 @@ public class RenderRailsMixin {
 
     @Inject(method = "lambda$render$1", at = @At("HEAD"), cancellable = true)
     private static void jsblock$improveRailCulling(MinecraftClientData.RailWrapper railWrapper, Vec3d camera, OcclusionCullingInstance occlusionCullingInstance, CallbackInfoReturnable<Runnable> cir) {
-        boolean overrideDefaultBehaviour = JCMClientConfig.INSTANCE.mtrPatch.railCullPatch.value();
-        if(!overrideDefaultBehaviour) return;
+        try {
+            boolean overrideDefaultBehaviour = JCMClientConfig.INSTANCE.mtrPatch.railCullPatch.value();
+            if(!overrideDefaultBehaviour) return;
 
-        Box railCullingBoundary = JCMPatchForMTR.clampBoundingBoxToRenderDistance(
-                new Vector3d(camera.getX(), camera.getY(), camera.getZ()),
-                MinecraftClientHelper.getRenderDistance(),
-                railWrapper.startVector.x, railWrapper.startVector.y, railWrapper.startVector.z,
-                railWrapper.endVector.x, railWrapper.endVector.y, railWrapper.endVector.z
-        );
+            Box railCullingBoundary = JCMPatchForMTR.clampBoundingBoxToRenderDistance(
+                    new Vector3d(camera.getX(), camera.getY(), camera.getZ()),
+                    MinecraftClientHelper.getRenderDistance(),
+                    railWrapper.startVector.x, railWrapper.startVector.y, railWrapper.startVector.z,
+                    railWrapper.endVector.x, railWrapper.endVector.y, railWrapper.endVector.z
+            );
 
-        boolean shouldRender = JCMPatchForMTR.shouldSkipCullingTask(
-                railCullingBoundary.getMinXMapped(), railCullingBoundary.getMinYMapped(), railCullingBoundary.getMinZMapped(),
-                railCullingBoundary.getMaxXMapped(), railCullingBoundary.getMaxYMapped(), railCullingBoundary.getMaxZMapped()
-        ) || occlusionCullingInstance.isAABBVisible(
-                new Vec3d(railCullingBoundary.getMinXMapped(), railCullingBoundary.getMinYMapped(), railCullingBoundary.getMinZMapped()),
-                new Vec3d(railCullingBoundary.getMaxXMapped(), railCullingBoundary.getMaxYMapped(), railCullingBoundary.getMaxZMapped()),
-                camera
-        );
-
-        cir.setReturnValue(() -> railWrapper.shouldRender = shouldRender);
+            boolean shouldRender = JCMPatchForMTR.shouldSkipCullingTask(
+                    railCullingBoundary.getMinXMapped(), railCullingBoundary.getMinYMapped(), railCullingBoundary.getMinZMapped(),
+                    railCullingBoundary.getMaxXMapped(), railCullingBoundary.getMaxYMapped(), railCullingBoundary.getMaxZMapped()
+            ) || occlusionCullingInstance.isAABBVisible(
+                    new Vec3d(railCullingBoundary.getMinXMapped(), railCullingBoundary.getMinYMapped(), railCullingBoundary.getMinZMapped()),
+                    new Vec3d(railCullingBoundary.getMaxXMapped(), railCullingBoundary.getMaxYMapped(), railCullingBoundary.getMaxZMapped()),
+                    camera
+            );
+            cir.setReturnValue(() -> railWrapper.shouldRender = shouldRender);
+        } catch (Exception e) {
+            JCMLogger.error("", e);
+        }
     }
 
     @WrapOperation(method = "render", at = @At(value = "INVOKE", target = "Lorg/mtr/mapping/holder/ClientWorld;getBlockState(Lorg/mtr/mapping/holder/BlockPos;)Lorg/mtr/mapping/holder/BlockState;", ordinal = 0))

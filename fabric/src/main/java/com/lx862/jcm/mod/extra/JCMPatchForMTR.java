@@ -98,12 +98,21 @@ public class JCMPatchForMTR {
     }
 
     public static Box clampBoundingBoxToRenderDistance(Vector3d pos, int renderDistance, double lowX, double lowY, double lowZ, double highX, double highY, double highZ) {
-        int blocksPerSide = (renderDistance * 16) + 1;
+        int blocksPerSide = ((renderDistance * 16) + 1)/2;
         double clampLowX = pos.getXMapped() - blocksPerSide;
         double clampLowZ = pos.getZMapped() - blocksPerSide;
         double clampHighX = pos.getXMapped() + blocksPerSide;
         double clampHighZ = pos.getZMapped() + blocksPerSide;
 
-        return new Box(Math.max(lowX, clampLowX), lowY, Math.max(lowZ, clampLowZ), Math.min(highX, clampHighX), highY, Math.min(highZ, clampHighZ));
+        double minX = Math.max(lowX, clampLowX);
+        double maxX = Math.min(highX, clampHighX);
+        double minZ = Math.max(lowZ, clampLowZ);
+        double maxZ = Math.min(highZ, clampHighZ);
+
+        if (minX > maxX || minZ > maxZ) {
+            return Box.from(pos);
+        }
+
+        return new Box(minX, lowY, minZ, maxX, highY, maxZ);
     }
 }
