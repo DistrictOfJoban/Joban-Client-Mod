@@ -32,6 +32,7 @@
     "mtrpatch.RenderRailsMixin",
     "mtrpatch.RenderLiftsMixin",
     "mtrpatch.RenderVehiclesMixin",
+    "mtrpatch.SavedRailBaseMixin",
     "mtrpatch.VehicleResourceMixin",
     "mtrpatch.VehicleSelectorScreenMixin",
     "mtrpatch.WidgetMapMixin"

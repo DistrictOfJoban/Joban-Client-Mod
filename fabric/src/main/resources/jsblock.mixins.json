@@ -13,12 +13,9 @@
   "client": [
     "mtrpatch.CachedResourceAccessorMixin",
     "mtrpatch.CachedResourceMixin",
-    "mtrpatch.RenderLiftsMixin",
-    "mtrpatch.DashboardListSelectorScreenMixin",
-    "mtrpatch.PlayerEntityMixin",
-    "mtrpatch.WorldRendererAccessor",
     "mtrpatch.CustomResourceLoaderMixin",
     "mtrpatch.CustomResourceToolsMixin",
+    "mtrpatch.DashboardListSelectorScreenMixin",
     "mtrpatch.LiftMixin",
     "mtrpatch.LiftTrackFloorScreenMixin",
     "mtrpatch.MainRendererMixin",
@@ -26,16 +23,20 @@
     "mtrpatch.OptimizedRendererAccessorMixin",
     "mtrpatch.OptimizedRendererMixin",
     "mtrpatch.OptimizedRendererWrapperAccessorMixin",
+    "mtrpatch.PlayerEntityMixin",
     "mtrpatch.RailMathAccessor",
     "mtrpatch.RailMathMixin",
     "mtrpatch.RawMeshMixin",
+    "mtrpatch.RenderLiftsMixin",
     "mtrpatch.RenderRailsMixin",
     "mtrpatch.RenderRailwaySignMixin",
     "mtrpatch.RenderVehiclesMixin",
+    "mtrpatch.SavedRailBaseMixin",
     "mtrpatch.SignResourceSchemaMixin",
     "mtrpatch.VehicleResourceMixin",
     "mtrpatch.VehicleSelectorScreenMixin",
-    "mtrpatch.WidgetMapMixin"
+    "mtrpatch.WidgetMapMixin",
+    "mtrpatch.WorldRendererAccessor"
   ],
   "injectors": {
     "defaultRequire": 1
