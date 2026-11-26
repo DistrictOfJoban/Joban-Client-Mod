@@ -22,6 +22,7 @@ public class JCMPatchForMTR {
     private static boolean cachedRenderingShadow = false;
     private static final Long2IntArrayMap liftInstructions = new Long2IntArrayMap();
     public static final Identifier LIFT_DING_SOUND = new Identifier("minecraft:block.note_block.pling");
+    public static final Identifier EMPTY_ID = new Identifier("");
     public static final Map<BlockPos, BlockState> cachedRailNodeState = new HashMap<>();
     public static boolean isSitting = false;
     public static boolean wasSneaking = false;
