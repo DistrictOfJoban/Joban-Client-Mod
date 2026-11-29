@@ -165,6 +165,10 @@ public final class NativeVehicleDriver {
     private static final int HDR_SIZE = 8;
     private static final int KIND_MODEL = 3;
     private static final int KIND_TEXTURE_UPLOAD = 6;
+    /* ABI 17: script-driven door animation answer (JcmDoorOffset, 20 bytes,
+       8-aligned to 24 in the record stream): leaf_index(8) x(12) z(16) —
+       see DoorAnimationHost. */
+    private static final int KIND_DOOR_OFFSET = 9;
 
     private NativeVehicleDriver() {
     }
@@ -440,8 +444,12 @@ public final class NativeVehicleDriver {
             final String vehicleId = carVehicleIds[i] =
                     vehicle.vehicleExtraData.immutableVehicleCars.get(i).getVehicleId();
             final String scriptId = MtrScriptingResourceManager.vehicle.getVehicleScriptEntryId(vehicleId);
-            if (scriptId == null || ids.contains(scriptId)) continue;
-            ids.add(scriptId);
+            if (scriptId != null && !ids.contains(scriptId)) ids.add(scriptId);
+            /* Yanyang: a door_animation_type script that is not also the
+               car's scriptId must still be driven every frame — it answers
+               through the ABI 17 door-leaf table, not through draw calls. */
+            final String doorScriptId = MtrScriptingResourceManager.vehicle.getDoorAnimationScriptEntryId(vehicleId);
+            if (doorScriptId != null && !doorScriptId.isEmpty() && !ids.contains(doorScriptId)) ids.add(doorScriptId);
         }
         /* Most vehicles in a city use only JS or no script. Avoid logging each
            of those as a missing native module; it hides real native failures. */
@@ -482,9 +490,16 @@ public final class NativeVehicleDriver {
         if (state.carScratch.length < carCount) state.carScratch = new int[carCount];
         int ownCarCount = 0;
         final int[] ownCars = state.carScratch;
+        final boolean doorScript = com.lx862.mtrscripting.mod.impl.mtr.vehicle.DoorAnimationHost.isDoorScript(vehicle.getHexId(), scriptId);
         for (int i = 0; i < carCount; i++) {
             if (scriptId.equals(MtrScriptingResourceManager.vehicle.getVehicleScriptEntryId(
                     vehicle.vehicleExtraData.immutableVehicleCars.get(i).getVehicleId()))) {
+                ownCars[ownCarCount++] = i;
+            } else if (doorScript && scriptId.equals(MtrScriptingResourceManager.vehicle.getDoorAnimationScriptEntryId(
+                    vehicle.vehicleExtraData.immutableVehicleCars.get(i).getVehicleId()))) {
+                /* Door-only script: its "own cars" are the cars it drives the
+                   doors of, so ctx.drawCarModel(...) for those cars works
+                   like for a scriptId script. */
                 ownCars[ownCarCount++] = i;
             }
         }
@@ -521,8 +536,13 @@ public final class NativeVehicleDriver {
         final List<NativeScriptManager.NativeFrame> frames;
         final long nativeBegin = System.nanoTime();
         try {
+            /* ABI 17: a door_animation_type script also receives the leaf
+               table (null for every other script / before any leaf was seen). */
+            final NativeScriptManager.VehicleDoorTable doorTable = doorScript
+                    ? com.lx862.mtrscripting.mod.impl.mtr.vehicle.DoorAnimationHost.tableFor(vehicle.getHexId()) : null;
             frames = NativeScriptManager.renderVehicle(state.instanceKey, scriptId, state.snapshots, wrapper,
-                    module -> { VehicleScriptContext ctx = state.contexts.computeIfAbsent(module.getNativeHandle(), h -> new VehicleScriptContext(vehicle, scriptId, state.cars)); ctx.resetForNextRun(); return ctx; });
+                    module -> { VehicleScriptContext ctx = state.contexts.computeIfAbsent(module.getNativeHandle(), h -> new VehicleScriptContext(vehicle, scriptId, state.cars)); ctx.resetForNextRun(); return ctx; },
+                    doorTable);
         } catch (Throwable t) {
             JCMLogger.error("Native vehicle script {} threw while rendering: {}", scriptId, t.toString());
             JCMLogger.error("  stack:", t);
@@ -544,7 +564,7 @@ public final class NativeVehicleDriver {
         int produced = 0;
         try {
             for (NativeScriptManager.NativeFrame frame : frames) {
-                if (applyFrame(frame, managers, state.contexts.get(frame.moduleHandle), wrapper.isClientPlayerRiding(), state.perf)) produced++;
+                if (applyFrame(frame, managers, state.contexts.get(frame.moduleHandle), wrapper.isClientPlayerRiding(), state.perf, state.vehicleHexId)) produced++;
             }
         } catch (Throwable t) {
             /* A malformed record (or a throwing draw call) must not kill the
@@ -574,6 +594,12 @@ public final class NativeVehicleDriver {
     private static boolean applyFrame(NativeScriptManager.NativeFrame frame,
                                       Map<Integer, ScriptRenderManager> managers, VehicleScriptContext context, boolean riding,
                                       NativeRenderStats perf) {
+        return applyFrame(frame, managers, context, riding, perf, null);
+    }
+
+    private static boolean applyFrame(NativeScriptManager.NativeFrame frame,
+                                      Map<Integer, ScriptRenderManager> managers, VehicleScriptContext context, boolean riding,
+                                      NativeRenderStats perf, String vehicleHexId) {
         final ByteBuffer records = frame.records;
         if (records == null) return false;
         NativeHost.get().setActiveInstance(frame.instanceKey);
@@ -587,7 +613,7 @@ public final class NativeVehicleDriver {
             final int kind = records.get(pos) & 0xFF;
             final int size = records.getInt(pos + 4);
             if (size < HDR_SIZE || pos + size > limit) break;   /* malformed: stop */
-            int minimum = kind==3 ? 24 : (kind==4||kind==5) ? 40 : kind==6 ? 56 : 8;
+            int minimum = kind==3 ? 24 : (kind==4||kind==5) ? 40 : kind==6 ? 56 : kind==KIND_DOOR_OFFSET ? 20 : 8;
             if (size < minimum) {
                 /* Malformed module output: stop walking this frame instead of
                    throwing out of the replay path (which used to escape the
@@ -649,6 +675,15 @@ public final class NativeVehicleDriver {
                         NativeHost.get().uploadPixels(textureHandle, dx, dy, dw, dh, pixels, pixelOffset, pixelLen);
                         perf.upload(pixelLen);
                     }
+                    break;
+                }
+                case KIND_DOOR_OFFSET: {
+                    /* JcmDoorOffset: leaf_index(8) x(12) z(16). Lands in the
+                       door-animation host's per-frame table BEFORE MTR draws
+                       the car's parts (renderOne runs ahead of MTR's queue). */
+                    com.lx862.mtrscripting.mod.impl.mtr.vehicle.DoorAnimationHost.applyNativeOffset(
+                            vehicleHexId, records.getInt(pos + 8), records.getFloat(pos + 12), records.getFloat(pos + 16));
+                    any = true;
                     break;
                 }
                 default:
@@ -776,6 +811,8 @@ public final class NativeVehicleDriver {
      */
     public static void tick() {
         final long now=System.nanoTime();
+        /* Yanyang: door-animation states follow the same existence horizon. */
+        com.lx862.mtrscripting.mod.impl.mtr.vehicle.DoorAnimationHost.tick();
         /* Car sound-position cache: stamped for every scripted vehicle every
            frame (culled or not, via computeCarPositions), so the 5 s expiry
            here really does mean "vehicle gone". */
@@ -882,6 +919,7 @@ public final class NativeVehicleDriver {
         for(State state:STATES.values()) state.snapshots.release();
         STATES.clear();
         SCRIPT_IDS.clear();
+        com.lx862.mtrscripting.mod.impl.mtr.vehicle.DoorAnimationHost.reset();
         NativeDrawRegistry.clear();
         /* let the next session report its early-exit reasons again */
         TRACED.clear();

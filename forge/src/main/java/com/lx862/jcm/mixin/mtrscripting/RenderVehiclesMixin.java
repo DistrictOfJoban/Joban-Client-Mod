@@ -49,6 +49,13 @@ public class RenderVehiclesMixin {
                Idle for every vehicle whose script id has no native modules. */
             NativeVehicleDriver.render(vehicle);
 
+            /* Yanyang: script-driven door animation (door_animation_type) —
+               per-vehicle bookkeeping BEFORE MTR draws a single part: door
+               phase clock, per-frame caches, JS door instance create(), and
+               the leaf table NativeVehicleDriver marshals into the ABI 17
+               snapshot. No-op for trains without a door script. */
+            com.lx862.mtrscripting.mod.impl.mtr.vehicle.DoorAnimationHost.prepare(vehicle);
+
             ObjectImmutableList<VehicleCar> cars = vehicle.vehicleExtraData.immutableVehicleCars;
 
             /* Lazily allocated: most trains carry no script at all, and a fresh

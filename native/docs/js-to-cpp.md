@@ -62,6 +62,13 @@ in `mtr_custom_resources.json` exactly like the JS entries.
 | signal state (ABI 16) | `vehicle.signalState()` / `vehicle.getSignalState()` |
 | `ctx.playCarSound(...)` | `ctx.play_car_sound(...)` |
 | `ctx.playAnnSound(...)` | `ctx.play_ann_sound(...)` |
+| `function getDoorAnimation(ctx, state, vehicle, door)` → `{x, z}` (ABI 17) | `void door_animation(ctx, state, vehicle, const DoorLeaf& door, DoorOffset& out) override` — set `out.set = true; out.x/z` (or `ctx.set_door_offset(i, x, z)` from `render()`) |
+| `door.xMultiplier` / `door.zMultiplier` | `door.x_multiplier()` / `door.z_multiplier()` |
+| `door.signedXMultiplier` / `door.signedZMultiplier` | `door.signed_x_multiplier()` / `door.signed_z_multiplier()` |
+| `door.flipped` / `door.open` / `door.blocked` | `door.flipped()` / `door.open()` / `door.blocked()` |
+| `door.doorwayMinX` … `door.doorwayMaxZ` | `door.doorway_min()[0..2]` / `door.doorway_max()[0..2]` |
+| `door.value` / `door.state` (`"opening"`) / `door.stateCode` | `door.door_value()` / `door.getState()` / `door.state()` (`mtr::DoorState::OPENING`) |
+| `door.elapsedMs` / `door.deltaMs` | `door.elapsed_millis()` / `door.frame_delta_millis()` |
 
 ## GraphicsTexture / canvas
 

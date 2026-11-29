@@ -159,8 +159,35 @@ extern "C" {
    The bump keeps the standing invariant: an ABI 16 host loads ABI
    6–16 modules, an ABI 15 host refuses ABI 16 modules (their express /
    signal / tint / new-kind scripts would otherwise silently read
-   padding or see their kind go undriven). */
-#define MTR_NATIVE_ABI_VERSION 16
+   padding or see their kind go undriven).
+   ABI 17 adds SCRIPT-DRIVEN DOOR ANIMATION for vehicles
+   (mtr_custom_resources.json "door_animation_type", the script-side
+   counterpart of the JS getDoorAnimation hook):
+   (1) The vehicle snapshot blob of an ABI 17 module carries a
+       JcmDoorLeafTable (+ JcmDoorLeaf[count]) at byte offset 192 —
+       right after the 192-byte JcmVehicleSnapshot, before every pool
+       (JCM_VEHICLE_DOOR_TABLE_OFFSET). Each leaf describes one door
+       model part the host has seen MTR draw for the vehicle (its
+       doorX/ZMultiplier, flipped flag, doorway box, whether MTR has
+       that doorway open and how far it is blocked), and the table
+       header carries the vehicle's door phase (state / elapsed /
+       frame-delta millis) — the clock a custom open/close duration is
+       driven by. Every pool offset is blob-relative and host-computed,
+       so the layout stays self-consistent; ABI 17 modules get their
+       own host-side layout group and never share a blob with older
+       modules, whose blobs carry no table at all.
+   (2) A new frame record JCM_DOOR_OFFSET (9): JcmDoorOffset { leaf
+       index, x, z } — the module's answer for one leaf, in model-space
+       pixels, applied by the host to MTR's own door-part rendering the
+       same frame. The bridge passes it through untouched (no handle
+       patching), the SDK exposes it as VehicleContext::set_door_offset
+       and the VehicleScript::door_animation hook.
+   Purely additive: JcmVehicleSnapshot, JcmFrameInput, JcmFrameOutput,
+   every existing record and every host-services slot are byte-identical
+   to ABI 16; modules that never emit kind-9 records behave exactly as
+   before. An ABI 17 host loads ABI 6–17 modules; an ABI 16 host refuses
+   ABI 17 modules (their doors would otherwise silently stay shut). */
+#define MTR_NATIVE_ABI_VERSION 17
 
 /* Resource kinds, identical to JCM script contexts. */
 enum MtrResourceKind {
@@ -244,7 +271,8 @@ enum MtrDrawKind {
     JCM_DRAW_LOCAL_SOUND    = 5,  /* announcement (riding player)  */
     JCM_DRAW_TEXTURE_UPLOAD = 6,  /* GraphicsTexture blit          */
     JCM_DRAW_OUTLINE_SHAPE  = 7,  /* eyecandy collision/outline    */
-    JCM_DRAW_BLOCK_EVENT    = 8   /* eyecandy onBlockUse handshakes*/
+    JCM_DRAW_BLOCK_EVENT    = 8,  /* eyecandy onBlockUse handshakes*/
+    JCM_DOOR_OFFSET         = 9   /* ABI 17: vehicle door leaf     */
 };
 
 /* Per-record flags (JcmRecordHeader.flags). Zero for records emitted by
@@ -365,6 +393,23 @@ typedef struct JcmDrawShape {
     int32_t  box_count;       /* VoxelShapeWrapper boxes, AABB triples */
     int32_t  box_offset;      /* byte offset into frame float arena: 6 floats per box */
 } JcmDrawShape;
+
+/* ABI 17: one door leaf's animation answer (vehicle scripts). Emitted from
+   mtrRender for a vehicle whose mtr_custom_resources.json entry names this
+   script in "door_animation_type"; leaf_index addresses the
+   JcmDoorLeafTable the host passed in the snapshot (see
+   JCM_VEHICLE_DOOR_TABLE_OFFSET). x / z are MODEL-SPACE offsets in pixels,
+   added to the door part's closed position exactly like MTR's own
+   doorXMultiplier / doorZMultiplier curves — 0 / 0 means "closed". The host
+   applies MTR's blocked-doorway floor on top and ignores indices outside
+   the table. 20 bytes (padded to 24 by the SDK's 8-aligned record slots;
+   hosts step by header.record_size as for every record). */
+typedef struct JcmDoorOffset {
+    JcmRecordHeader header;     /* JCM_DOOR_OFFSET */
+    int32_t  leaf_index;      /* index into JcmDoorLeafTable.leaves */
+    float    x;               /* model-space X offset (pixels) */
+    float    z;               /* model-space Z offset (pixels) */
+} JcmDoorOffset;
 
 /* ------------------------------------------------------------------ */
 /* Data snapshots (marshalled once per frame, direct ByteBuffer)       */
@@ -592,6 +637,74 @@ typedef struct JcmCar {
     int32_t  vehicle_type_offset; /* e.g. "mtr_custom_train_kcx_cab_1" */
     int32_t  vehicle_type_len;
 } JcmCar;
+
+/* ------------------------------------------------------------------ */
+/* ABI 17: script-driven door animation (vehicle scripts)              */
+/*                                                                     */
+/* "door_animation_type" in a vehicle's mtr_custom_resources.json entry */
+/* names a vehicle script; that script then owns the open/close curve   */
+/* of every door leaf of the vehicle instead of the part's built-in     */
+/* doorAnimationType (STANDARD / CONSTANT / PLUG_* ...). JS answers    */
+/* synchronously through getDoorAnimation(); a native module receives   */
+/* the leaves in its snapshot and answers with JCM_DOOR_OFFSET records. */
+/*                                                                     */
+/* OFFSET CONVENTION: for ABI>=17 layouts the host writes this table   */
+/* at byte offset 192 of the vehicle snapshot blob — immediately after */
+/* the 192-byte JcmVehicleSnapshot and before every pool (all pool      */
+/* offsets are blob-relative and host-computed, so they simply move).  */
+/* Blobs written for ABI<=16 modules carry no table; an ABI 17 module  */
+/* only ever receives group-17 blobs. Validate magic before reading.    */
+/* ------------------------------------------------------------------ */
+
+#define JCM_VEHICLE_DOOR_TABLE_OFFSET 192   /* == sizeof(JcmVehicleSnapshot) */
+#define MTR_DOOR_TABLE_MAGIC        0x4A444F52u /* 'J','D','O','R' */
+
+/* JcmDoorLeafTable.door_state — the vehicle's door phase, the clock a
+   custom-duration animation is driven by. Same codes as the JS DoorLeaf
+   stateCode and the mtr::DoorState enum. */
+enum MtrDoorState {
+    MTR_DOOR_CLOSED  = 0,   /* fully closed (or never opened)            */
+    MTR_DOOR_OPENING = 1,   /* doors commanded open, ramp in progress     */
+    MTR_DOOR_OPEN    = 2,   /* fully open / dwelling (or held mid-way)    */
+    MTR_DOOR_CLOSING = 3    /* doors commanded closed, ramp in progress   */
+};
+
+/* One door leaf the host has seen MTR draw for this vehicle. A leaf is a
+   door model part as drawn for one position definition: the part's
+   doorXMultiplier / doorZMultiplier, whether the definition is flipped
+   and the doorway box MTR mapped the part to (model space, pixels). The
+   same leaf recurs for every car of the vehicle. 40 bytes. */
+typedef struct JcmDoorLeaf {
+    float    x_multiplier;    /* part doorXMultiplier (raw)                  */
+    float    z_multiplier;    /* part doorZMultiplier (raw)                  */
+    float    blocked;         /* doorway blocked amount (MTR "doorWidth"), 0 = clear */
+    uint8_t  flipped;         /* position definition flipped (part drawn rotated 180) */
+    uint8_t  open;            /* 1 = MTR has this doorway in its open set    */
+    uint8_t  _pad0[2];
+    float    doorway_min[3];  /* model-space doorway box, pixels             */
+    float    doorway_max[3];
+} JcmDoorLeaf;
+
+/* Table header at JCM_VEHICLE_DOOR_TABLE_OFFSET; leaves[] follows at +48. */
+typedef struct JcmDoorLeafTable {
+    uint32_t magic;           /* MTR_DOOR_TABLE_MAGIC                        */
+    uint32_t abi_version;     /* 17                                           */
+    int32_t  count;           /* JcmDoorLeaf entries that follow              */
+    int32_t  capacity;        /* == count (reserved)                          */
+    int32_t  door_state;      /* MtrDoorState                                 */
+    int32_t  _pad0;
+    double   door_value;      /* MTR's own 0..1 progress (== snapshot.door_value) */
+    double   elapsed_millis;  /* ms since door_state began                    */
+    double   frame_delta_millis; /* ms since the previous frame of this vehicle */
+    /* JcmDoorLeaf leaves[count]; immediately after this struct */
+} JcmDoorLeafTable;
+
+#ifdef __cplusplus
+static_assert(sizeof(JcmDoorOffset)     == 20, "JcmDoorOffset layout changed");
+static_assert(sizeof(JcmDoorLeaf)      == 40, "JcmDoorLeaf layout changed");
+static_assert(sizeof(JcmDoorLeafTable) == 48, "JcmDoorLeafTable layout changed");
+static_assert(JCM_VEHICLE_DOOR_TABLE_OFFSET == 192, "door table must follow JcmVehicleSnapshot");
+#endif
 
 /* Mirrors PIDSWrapper. */
 typedef struct JcmPidsSnapshot {
@@ -1131,6 +1244,13 @@ MTR_NATIVE_EXPORT uint32_t mtrNativeAbiVersion(void);
 /* "vehicle" | "pids" | "eyecandy" | "lift" | "psd" (ABI 12) |
    "level_crossing" | "fare_machine" | "announcement" (ABI 16). */
 MTR_NATIVE_EXPORT const char* mtrScriptType(void);
+
+/* ABI 17 note for vehicle scripts: a module whose id is named by a
+   vehicle's "door_animation_type" is driven through mtrRender exactly like
+   any vehicle script, but its snapshot additionally carries the door-leaf
+   table (JcmDoorLeafTable at JCM_VEHICLE_DOOR_TABLE_OFFSET). It answers
+   per leaf with JCM_DOOR_OFFSET records — see VehicleContext::
+   set_door_offset / VehicleScript::door_animation in the SDK. */
 
 /* Script id, e.g. "example:vehicle_status". Must match mtr_custom_resources.json. */
 MTR_NATIVE_EXPORT const char* mtrScriptId(void);

@@ -27,6 +27,9 @@ public class RhinoParsedScript extends ParsedScript {
     private final List<Function> createFunctions;
     private final List<Function> renderFunctions;
     private final List<Function> disposeFunctions;
+    /* Yanyang: getDoorAnimation(ctx, state, vehicle, door) — the synchronous
+       per-leaf door hook driven by door_animation_type (see invokeDoorAnimation). */
+    private final List<Function> doorAnimationFunctions;
 
     private static final Map<String, Script> compiledScriptCache = new HashMap<>();
 
@@ -35,6 +38,7 @@ public class RhinoParsedScript extends ParsedScript {
         this.createFunctions = new ArrayList<>();
         this.renderFunctions = new ArrayList<>();
         this.disposeFunctions = new ArrayList<>();
+        this.doorAnimationFunctions = new ArrayList<>();
     }
 
     @Override
@@ -60,6 +64,7 @@ public class RhinoParsedScript extends ParsedScript {
                 tryAndAddFunction("create", createFunctions);
                 tryAndAddFunction("render", renderFunctions);
                 tryAndAddFunction("dispose", disposeFunctions);
+                tryAndAddFunction("getDoorAnimation", doorAnimationFunctions);
 
                 if(verboseLogging) {
                     scriptManager.getLogger().info("[MTR Scripting via JCM] Loaded script: {}:{}", scriptLocation.getNamespace(), scriptLocation.getPath());
@@ -207,6 +212,107 @@ public class RhinoParsedScript extends ParsedScript {
             }
             scope.delete(name);
         }
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Yanyang: script-driven door animation (door_animation_type)         */
+    /* ------------------------------------------------------------------ */
+
+    @Override
+    public boolean hasDoorAnimation() {
+        return !doorAnimationFunctions.isEmpty();
+    }
+
+    /**
+     * Runs create() on the calling thread when needed. The async path
+     * (invokeCreateFunctions) submits to the script executor; the door hook
+     * is queried on the render thread and must see an initialised state, so
+     * the door instance's create() is executed inline instead — same
+     * try/Throwable/cooldown discipline as invokeJSFunctions, minus the
+     * executor hop. Only ever used for the dedicated door instance, which
+     * never has a render task in flight.
+     */
+    @Override
+    public boolean ensureCreatedSync(ScriptInstance<?> instance) {
+        if (instance.isDisposing()) return false;
+        if (instance.isCreateFunctionInvoked()) return true;
+        if (createFunctions.isEmpty()) {
+            /* No create() at all: mark ready so the door hook can run with a
+               lazily created state object, exactly like the async path. */
+            instance.setCreateFunctionInvoked(true);
+            return true;
+        }
+        if (duringFailCooldown()) return false;
+        final boolean ok = invokeSync(instance, createFunctions, null) != null;
+        if (ok) instance.setCreateFunctionInvoked(true);
+        return ok;
+    }
+
+    @Override
+    public Object invokeDoorAnimation(ScriptInstance<?> instance, Object door) {
+        if (doorAnimationFunctions.isEmpty() || instance == null || door == null) return null;
+        if (instance.isDisposing() || duringFailCooldown()) return null;
+        return invokeSync(instance, doorAnimationFunctions, door);
+    }
+
+    /**
+     * Runs the given functions on the calling thread with a fresh Rhino
+     * Context. Returns the LAST function's return value, or null when the
+     * call was skipped or threw (the failure also starts the fail cooldown,
+     * so a throwing door hook is retried at most every 4 s instead of
+     * spamming the log every frame).
+     */
+    private Object invokeSync(ScriptInstance<?> scriptInstance, List<Function> functions, Object extraArgument) {
+        Context cx = null;
+        boolean succeeded = false;
+        Object result = null;
+        try {
+            cx = Context.enter();
+            cx.setLanguageVersion(Context.VERSION_ES6);
+            cx.setClassShutter(new MTRRhinoClassShutter(scriptManager.getClassShutter()));
+            timing.prepareForScript(scriptInstance);
+            scriptInstance.beginTrackExecuteTime();
+            for (Function func : functions) {
+                result = func.call(cx, scope, scope, extraArgument == null ? new Object[] {
+                        scriptInstance.getContextObject(),
+                        scriptInstance.getOrCreateStateObject(() -> cx.newObject(scope)),
+                        scriptInstance.getWrapperObject()
+                } : new Object[] {
+                        scriptInstance.getContextObject(),
+                        scriptInstance.getOrCreateStateObject(() -> cx.newObject(scope)),
+                        scriptInstance.getWrapperObject(),
+                        extraArgument
+                });
+            }
+            succeeded = true;
+        } catch (Throwable e) {
+            if (e instanceof Error) {
+                scriptManager.getLogger().fatal("[MTR Scripting via JCM {}] Fatal error executing JS Script {}!", MTRScriptingMod.VERSION, displayName, e);
+            } else {
+                scriptManager.getLogger().error("[MTR Scripting via JCM {}] Error executing JS Script {} (synchronous door/create hook)!", MTRScriptingMod.VERSION, displayName);
+                if(e instanceof RhinoException) {
+                    RhinoException re = ((RhinoException)e);
+                    scriptManager.getLogger().error(cleanRhinoExceptionMessage(re.getMessage()));
+                    for(String ste : re.getScriptStackTrace().split("\n")) {
+                        scriptManager.getLogger().error("{}", ste);
+                    }
+                } else {
+                    scriptManager.getLogger().error("", e);
+                }
+            }
+            capturedScriptException = new Exception(cleanRhinoExceptionMessage(e.getMessage()), e);
+            result = null;
+            /* Discard an incomplete run; the instance keeps its resources. */
+            scriptInstance.getContextObject().resetForNextRun();
+        } finally {
+            try {
+                if (!succeeded) lastFailedTime = System.currentTimeMillis();
+                scriptInstance.endTrackExecuteTime();
+            } finally {
+                if (cx != null) Context.exit();
+            }
+        }
+        return succeeded ? (result == null ? Scriptable.NOT_FOUND : result) : null;
     }
 
     @Override

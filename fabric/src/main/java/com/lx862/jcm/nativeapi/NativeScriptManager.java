@@ -169,13 +169,56 @@ public final class NativeScriptManager {
        MTR_RESOURCE_ANNOUNCEMENT (7) with their snapshot layouts
        (JcmLevelCrossingSnapshot / JcmFareMachineSnapshot /
        JcmAnnouncementSnapshot), driven by the block-script bindings on
-       FangSu's crossing / ticket / speaker blocks. */
-    private static final int ABI_VERSION = 16;
+       FangSu's crossing / ticket / speaker blocks.
+       v17 adds script-driven DOOR ANIMATION (mtr_custom_resources.json
+       "door_animation_type"): the vehicle snapshot blob of an ABI 17
+       module carries a JcmDoorLeafTable (+ JcmDoorLeaf[]) right after the
+       192-byte JcmVehicleSnapshot — every door leaf the host has seen MTR
+       draw for the vehicle, with its multipliers, flipped flag, doorway
+       box and the vehicle's door phase (state / elapsed / delta millis) —
+       and modules answer with the new JCM_DOOR_OFFSET (9) frame record
+       (leaf index + x/z model-space offsets), which the host applies to
+       MTR's own door-part rendering. Purely additive: every struct the
+       host already wrote is byte-identical, ABI 17 modules get their own
+       layout group (groupOf -> 17) so they never share a blob with older
+       modules, and older modules never emit or read the new record. An
+       ABI 17 host loads ABI 6-17; an ABI 16 host refuses ABI 17 modules
+       (their doors would otherwise silently stay shut). */
+    private static final int ABI_VERSION = 17;
 
     private static boolean supportedAbi(int version) {
-        /* Contiguous 6..current: 6 through 15 are all explicitly
+        /* Contiguous 6..current: 6 through 16 are all explicitly
            loadable by this host, same as their own hosts did. */
-        return (version >= 6 && version <= 15) || version == ABI_VERSION;
+        return (version >= 6 && version <= 16) || version == ABI_VERSION;
+    }
+
+    /* ABI 17 door-leaf table layout, shared with NativeSnapshot and the
+       C++ JcmDoorLeaf / JcmDoorLeafTable structs (mtr_native.h). */
+    public static final int DOOR_TABLE_SIZE = 48;
+    public static final int DOOR_LEAF_SIZE = 40;
+    public static final int DOOR_TABLE_MAGIC = 0x4A444F52; /* 'JDOR' */
+    public static final int DOOR_MAX_LEAVES = 128;
+
+    /**
+     * ABI 17: the door-leaf table appended to a vehicle snapshot blob for
+     * modules built against ABI 17 (JcmDoorLeafTable + JcmDoorLeaf[] at
+     * offset 192). Plain data: owned by the door-animation host on the
+     * render thread, read by {@link NativeSnapshot}. JDK-only on purpose
+     * (the bare-javac harness compiles this class).
+     *
+     * <p>Leaf fields, 12 floats per leaf (48 bytes; the C++ struct packs
+     * them into 40 — see NativeSnapshot): xMultiplier, zMultiplier,
+     * blocked, flipped (0/1), open (0/1), unused, doorway min xyz,
+     * doorway max xyz.
+     */
+    public static final class VehicleDoorTable {
+        public static final int STRIDE = 12;
+        public int doorState;              /* 0 closed, 1 opening, 2 open, 3 closing */
+        public double doorValue;           /* MTR door progress 0..1 */
+        public double elapsedMillis;       /* ms since the current door state began */
+        public double frameDeltaMillis;    /* ms since the previous frame */
+        public int count;                  /* valid leaves */
+        public float[] leaves = new float[0];
     }
 
     /* Route.CircularState mapping (v2 snapshots). */
@@ -793,24 +836,32 @@ public final class NativeScriptManager {
     public static List<NativeFrame> renderVehicle(String instanceKey, String scriptId,
             VehicleSnapshotBuffers snapshots, com.lx862.mtrscripting.mod.impl.mtr.vehicle.VehicleWrapper wrapper,
             java.util.function.Function<NativeScriptModule,Object> contextFactory) {
+        return renderVehicle(instanceKey, scriptId, snapshots, wrapper, contextFactory, null);
+    }
+
+    /** Same, with the ABI 17 door-leaf table (null = no script-driven doors). */
+    public static List<NativeFrame> renderVehicle(String instanceKey, String scriptId,
+            VehicleSnapshotBuffers snapshots, com.lx862.mtrscripting.mod.impl.mtr.vehicle.VehicleWrapper wrapper,
+            java.util.function.Function<NativeScriptModule,Object> contextFactory, VehicleDoorTable doorTable) {
         /* The wrapper is BOTH the snapshot source (per-ABI-group marshal) and
            the native API session's `wrapper` root — C++ scripts reach it via
            api.wrapper() exactly like JavaScript does. */
         return render(instanceKey, scriptId, null, snapshots, wrapper,
-                MTR_RESOURCE_VEHICLE, contextFactory, wrapper, null);
+                MTR_RESOURCE_VEHICLE, contextFactory, wrapper, null, doorTable);
     }
 
     public static List<NativeFrame> render(String instanceKey, String scriptId, ByteBuffer snapshotBuf,
             int kind, java.util.function.Function<NativeScriptModule,Object> contextFactory,
             Object wrapper, java.util.function.BiConsumer<NativeScriptModule,Object> after) {
-        return render(instanceKey, scriptId, snapshotBuf, null, null, kind, contextFactory, wrapper, after);
+        return render(instanceKey, scriptId, snapshotBuf, null, null, kind, contextFactory, wrapper, after, null);
     }
 
     public static List<NativeFrame> render(String instanceKey, String scriptId, ByteBuffer snapshotBuf,
             VehicleSnapshotBuffers snapshots,
             com.lx862.mtrscripting.mod.impl.mtr.vehicle.VehicleWrapper vehicleWrapper,
             int kind, java.util.function.Function<NativeScriptModule,Object> contextFactory,
-            Object wrapper, java.util.function.BiConsumer<NativeScriptModule,Object> after) {
+            Object wrapper, java.util.function.BiConsumer<NativeScriptModule,Object> after,
+            VehicleDoorTable doorTable) {
         List<NativeFrame> frames = new ArrayList<>();
         List<NativeScriptModule> modules = MODULES.get(scriptId);
         if (modules == null) return frames;
@@ -842,7 +893,10 @@ public final class NativeScriptManager {
                     if (snapshots != null) {
                         final int group = NativeSnapshot.groupOf(module.abiVersion);
                         if (builtSnapshot == null || builtGroup != group) {
-                            builtSnapshot = snapshots.snapshotFor(group, vehicleWrapper);
+                            /* ABI 17 modules (layout group 17) receive the door-leaf
+                               table; group 17 never shares a blob with 9/8/7. */
+                            builtSnapshot = snapshots.snapshotFor(group, vehicleWrapper,
+                                    module.abiVersion >= 17 ? doorTable : null);
                             builtGroup = group;
                         }
                         snapshot = builtSnapshot;
@@ -901,12 +955,18 @@ public final class NativeScriptManager {
 
         /** Marshals the snapshot for one layout group this frame. */
         ByteBuffer snapshotFor(int group, com.lx862.mtrscripting.mod.impl.mtr.vehicle.VehicleWrapper wrapper) {
+            return snapshotFor(group, wrapper, null);
+        }
+
+        /** Same, appending the ABI 17 door-leaf table (group 17 layouts only). */
+        ByteBuffer snapshotFor(int group, com.lx862.mtrscripting.mod.impl.mtr.vehicle.VehicleWrapper wrapper,
+                               VehicleDoorTable doorTable) {
             GroupBuffer groupBuffer = groups.get(group);
             if (groupBuffer == null) {
                 groupBuffer = new GroupBuffer();
                 groups.put(group, groupBuffer);
             }
-            return NativeSnapshot.build(groupBuffer.buffer, wrapper, group, groupBuffer.builder);
+            return NativeSnapshot.build(groupBuffer.buffer, wrapper, group, groupBuffer.builder, doorTable);
         }
 
         /** Current content of a group's buffer WITHOUT re-marshalling —

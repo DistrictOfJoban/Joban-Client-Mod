@@ -1,17 +1,24 @@
 package com.lx862.jcm.mixin.mtrscripting;
 
+import com.lx862.mtrscripting.mod.impl.mtr.vehicle.DoorAnimationHost;
 import com.lx862.mtrscripting.mod.resource.MtrScriptingResourceManager;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectDoubleImmutablePair;
+import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectIntImmutablePair;
 import org.mtr.mapping.holder.Box;
 import org.mtr.mapping.holder.Identifier;
+import org.mtr.mapping.mapper.GraphicsHolder;
+import org.mtr.mod.data.PersistentVehicleData;
 import org.mtr.mod.data.VehicleExtension;
 import org.mtr.mod.generated.resource.ModelPropertiesPartSchema;
+import org.mtr.mod.render.QueuedRenderLayer;
 import org.mtr.mod.render.StoredMatrixTransformations;
 import org.mtr.mod.resource.*;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Coerce;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(value = ModelPropertiesPart.class, remap = false)
@@ -37,5 +44,63 @@ public class ModelPropertiesPartMixin extends ModelPropertiesPartSchema {
         if(MtrScriptingResourceManager.vehicle.shouldHideDisplayParts(vehicleId)) {
             ci.cancel();
         }
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Yanyang: script-driven door animation (door_animation_type)         */
+    /*                                                                     */
+    /* MTR's renderNormal lambda positions a door part with two calls:     */
+    /*   x = partDetails.x + doorAnimationType.getDoorAnimationX(doorXMultiplier, flipped, max(doorValue, doorWidth)) */
+    /*   z = partDetails.z + (door ? persistentVehicleData.getInterpolatedDoorValue(type, doorZMultiplier, flipped, doorWidth, opening) : 0) */
+    /* For a vehicle whose mtr_custom_resources.json entry names a script,  */
+    /* both answers come from that script instead (JS getDoorAnimation /   */
+    /* C++ door_animation, native ABI 17). Every other vehicle keeps the   */
+    /* built-in curve: the redirects fall through to the original call.    */
+    /* The lambda's PartDetails parameter is package-private in MTR, so it  */
+    /* is captured with @Coerce and read through the PartDetailsAccessor   */
+    /* duck interface. require = 0 keeps a future MTR rename of the lambda  */
+    /* from crashing the game: the feature then simply reports "hook not   */
+    /* applied" (DoorAnimationHost warns once) instead of taking the       */
+    /* client down.                                                         */
+    /* ------------------------------------------------------------------ */
+
+    @Redirect(method = "lambda$renderNormal$25", at = @At(value = "INVOKE", target = "Lorg/mtr/mod/resource/DoorAnimationType;getDoorAnimationX(DZD)D"), require = 0, expect = 0)
+    private double jsblock$doorAnimationX(DoorAnimationType type, double door, boolean negate, double x, boolean flashing, VehicleExtension vehicle, ObjectArrayList<ObjectDoubleImmutablePair<Box>> openDoorways, GraphicsHolder graphicsHolder, int light, ObjectIntImmutablePair<QueuedRenderLayer> renderProperties, @Coerce Object partDetails) {
+        if(vehicle == null || doorXMultiplier == 0 && doorZMultiplier == 0 || !DoorAnimationHost.isDriven(vehicle)) {
+            return type.getDoorAnimationX(door, negate, x);
+        }
+        final double[] offset = jsblock$doorOffset(vehicle, openDoorways, negate, partDetails);
+        return offset == null ? type.getDoorAnimationX(door, negate, x) : offset[0];
+    }
+
+    @Redirect(method = "lambda$renderNormal$25", at = @At(value = "INVOKE", target = "Lorg/mtr/mod/data/PersistentVehicleData;getInterpolatedDoorValue(Lorg/mtr/mod/resource/DoorAnimationType;DZDZ)F"), require = 0, expect = 0)
+    private float jsblock$doorAnimationZ(PersistentVehicleData persistentVehicleData, DoorAnimationType type, double door, boolean negate, double doorWidth, boolean opening, boolean flashing, VehicleExtension vehicle, ObjectArrayList<ObjectDoubleImmutablePair<Box>> openDoorways, GraphicsHolder graphicsHolder, int light, ObjectIntImmutablePair<QueuedRenderLayer> renderProperties, @Coerce Object partDetails) {
+        if(vehicle == null || doorXMultiplier == 0 && doorZMultiplier == 0 || !DoorAnimationHost.isDriven(vehicle)) {
+            return persistentVehicleData.getInterpolatedDoorValue(type, door, negate, doorWidth, opening);
+        }
+        final double[] offset = jsblock$doorOffset(vehicle, openDoorways, negate, partDetails);
+        return offset == null ? persistentVehicleData.getInterpolatedDoorValue(type, door, negate, doorWidth, opening) : (float) offset[1];
+    }
+
+    /** Resolves the leaf MTR is drawing (multipliers + flipped + doorway) and asks the host for its {x, z}. */
+    private double[] jsblock$doorOffset(VehicleExtension vehicle, ObjectArrayList<ObjectDoubleImmutablePair<Box>> openDoorways, boolean flipped, Object partDetails) {
+        final Box doorway;
+        try {
+            doorway = ((PartDetailsAccessor) partDetails).jsblock$doorway();
+        } catch (ClassCastException e) {
+            /* Duck interface not applied (should not happen) — built-in curve. */
+            return null;
+        }
+        boolean open = false;
+        double blocked = 0;
+        for (int i = 0; i < openDoorways.size(); i++) {
+            final ObjectDoubleImmutablePair<Box> pair = openDoorways.get(i);
+            if (pair.left().equals(doorway)) {
+                blocked = pair.rightDouble();
+                open = true;
+                break;
+            }
+        }
+        return DoorAnimationHost.offsetFor(vehicle, doorXMultiplier, doorZMultiplier, flipped, doorway, open, blocked);
     }
 }

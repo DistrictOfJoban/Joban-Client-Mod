@@ -184,6 +184,10 @@ public final class NativeSnapshot {
      * door_direction byte replaces the former _pad0 — so 11 maps to group 9.
      */
     public static int groupOf(int abiVersion) {
+        /* ABI 17: script-driven door animation appends a JcmDoorLeafTable
+           right after the header (see writeDoorTable), so ABI 17 modules
+           get their own layout group and never share a blob with 9/8/7. */
+        if (abiVersion >= 17) return 17;
         if (abiVersion >= 9) return 9;
         if (abiVersion == 8) return 8;
         return 7;
@@ -206,6 +210,55 @@ public final class NativeSnapshot {
     }
 
     /* ------------------------------------------------------------------ */
+    /* ABI 17: JcmDoorLeafTable + JcmDoorLeaf[] (mtr_native.h)             */
+    /*                                                                     */
+    /* Layout, written at the current position (header end, 192):          */
+    /*   JcmDoorLeafTable (48 bytes): magic, abi, count, capacity,         */
+    /*     door_state, pad, door_value, elapsed_millis, frame_delta_millis */
+    /*   JcmDoorLeaf[count] (40 bytes each): x_multiplier, z_multiplier,   */
+    /*     blocked, flipped, open, pad[2], doorway_min[3], doorway_max[3]  */
+    /* ------------------------------------------------------------------ */
+
+    private static void writeDoorTable(ByteBuffer out, VehicleWrapper v, NativeScriptManager.VehicleDoorTable table) {
+        final int base = out.position();
+        final int count = table == null ? 0 : Math.min(Math.max(table.count, 0), NativeScriptManager.DOOR_MAX_LEAVES);
+        final float[] leaves = table == null ? null : table.leaves;
+        final int stride = NativeScriptManager.VehicleDoorTable.STRIDE;
+        /* Clear the whole region first: the buffer is reused across frames
+           and a shrunken leaf list must not leave stale entries behind. */
+        final int total = NativeScriptManager.DOOR_TABLE_SIZE + count * NativeScriptManager.DOOR_LEAF_SIZE;
+        for (int i = 0; i < total; i += 8) out.putLong(base + i, 0);
+        out.putInt(base, NativeScriptManager.DOOR_TABLE_MAGIC);
+        out.putInt(base + 4, 17);
+        out.putInt(base + 8, count);
+        out.putInt(base + 12, count);
+        out.putInt(base + 16, table == null ? 0 : table.doorState);
+        out.putInt(base + 20, 0);
+        out.putDouble(base + 24, v.getDoorValue());
+        out.putDouble(base + 32, table == null ? 0 : table.elapsedMillis);
+        out.putDouble(base + 40, table == null ? 0 : table.frameDeltaMillis);
+        if (count > 0 && leaves != null && leaves.length >= count * stride) {
+            final float[] scratch = new float[stride];
+            for (int i = 0; i < count; i++) {
+                final int src = i * stride;
+                final int dst = base + NativeScriptManager.DOOR_TABLE_SIZE + i * NativeScriptManager.DOOR_LEAF_SIZE;
+                for (int k = 0; k < stride; k++) scratch[k] = leaves[src + k];
+                out.putFloat(dst, scratch[0]);           /* x_multiplier */
+                out.putFloat(dst + 4, scratch[1]);       /* z_multiplier */
+                out.putFloat(dst + 8, scratch[2]);       /* blocked */
+                out.put(dst + 12, (byte) (scratch[3] != 0 ? 1 : 0));  /* flipped */
+                out.put(dst + 13, (byte) (scratch[4] != 0 ? 1 : 0));  /* open */
+                out.put(dst + 14, (byte) 0);
+                out.put(dst + 15, (byte) 0);
+                for (int k = 0; k < 6; k++) out.putFloat(dst + 16 + k * 4, scratch[6 + k]);  /* doorway box */
+            }
+        }
+        /* Keep the following pools 8-aligned like every other block. */
+        out.position(base + total);
+        if ((out.position() & 7) != 0) out.position((out.position() + 7) & ~7);
+    }
+
+    /* ------------------------------------------------------------------ */
 
     /**
      * Flattens {@code v} into {@code out}. The buffer is cleared and left
@@ -224,6 +277,21 @@ public final class NativeSnapshot {
      * per-vehicle state and reused every frame (see the class javadoc).
      */
     public static ByteBuffer build(ByteBuffer out, VehicleWrapper v, int abi, Builder builder) {
+        return build(out, v, abi, builder, null);
+    }
+
+    /**
+     * Yanyang (ABI 17): {@code doorTable} is the door-leaf table for
+     * script-driven door animation. It is written for ABI {@code >= 17}
+     * layouts only, at {@link NativeScriptManager#DOOR_TABLE_SIZE} bytes
+     * past the start of the blob, immediately after the vehicle header;
+     * every pool the host writes afterwards moves with it (all pool
+     * offsets are blob-relative and host-computed, so the layout stays
+     * self-consistent). Null writes an empty table (count 0) so an ABI 17
+     * module always finds a valid header.
+     */
+    public static ByteBuffer build(ByteBuffer out, VehicleWrapper v, int abi, Builder builder,
+                                   NativeScriptManager.VehicleDoorTable doorTable) {
         final int interchangeSize = interchangeSize(abi);
         final int header = headerSize(abi);
         builder.begin(out);
@@ -246,6 +314,11 @@ public final class NativeSnapshot {
 
         /* ---- reserve the header ---- */
         out.position(header);
+
+        /* ---- ABI 17: door-leaf table (script-driven door animation) ---- */
+        if (abi >= 17) {
+            writeDoorTable(out, v, doorTable);
+        }
 
         /* ---- cars ---- */
         final int carOffset = out.position();

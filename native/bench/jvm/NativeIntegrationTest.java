@@ -72,7 +72,7 @@ public class NativeIntegrationTest {
   System.out.println("Session plane: "+(isPollerPlane?"shared-memory poller (no JNI)":"Panama FFM (no JNI)"));
   if(isPollerPlane) check(PanamaFfmChannel.reason()!=null&&!PanamaFfmChannel.reason().isEmpty(),"poller-plane session: FFM unavailability has a reason: "+PanamaFfmChannel.reason());
   else check(PanamaFfmChannel.hostReady(),"FFM session: host upcall vtable installed");
-  check(module!=null&&module.getAbiVersion()==16,"ABI 16 loaded from resource declaration");
+  check(module!=null&&module.getAbiVersion()==17,"ABI 17 loaded from resource declaration");
   Fixture first=new Fixture(),second=new Fixture();
   NativeScriptManager.configure("test:probe",JsonParser.parseString("{\"message\":\"原生 API\"}"),"test:natives/api_probe");
   ByteBuffer snapshot=ByteBuffer.allocateDirect(184).order(ByteOrder.nativeOrder());snapshot.limit(184);

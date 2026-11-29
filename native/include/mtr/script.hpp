@@ -12,11 +12,20 @@
  *                   const Vehicle& vehicle) override { ... }
  *       void render(VehicleContext& ctx, MyVehicleState& state,
  *                   const Vehicle& vehicle) override { ... }
+ *
+ *       // ABI 17: only for scripts named by a vehicle's "door_animation_type"
+ *       void door_animation(VehicleContext& ctx, MyVehicleState& state,
+ *                           const Vehicle& vehicle, const DoorLeaf& door,
+ *                           DoorOffset& out) override {
+ *           out.set = true;   // {x, z} model-space offsets, pixels
+ *           out.z = door.signed_z_multiplier() * progress;
+ *       }
  *   };
  *
  *   MTR_REGISTER_VEHICLE_SCRIPT(MyVehicleScript)
  *
- * This mirrors the JS lifecycle functions create/render/dispose.
+ * This mirrors the JS lifecycle functions create/render/dispose and, for
+ * door scripts, getDoorAnimation(ctx, state, vehicle, door).
  * Per-instance `state` blocks are allocated by the HOST (one per
  * vehicle / PIDS / block-entity, exactly like JCM creates one
  * `state` JS object per ScriptInstance) and passed through
@@ -294,8 +303,29 @@ public:
     }
 };
 
+/* ABI 17: script-driven door animation. A vehicle whose
+   mtr_custom_resources.json entry names this script in "door_animation_type"
+   has every door leaf positioned by this hook instead of the part's built-in
+   doorAnimationType (STANDARD / CONSTANT / PLUG_* ...), so open/close
+   timing, easing or plug-then-slide choreography become script content.
+
+   JS: function getDoorAnimation(ctx, state, vehicle, door) { return {x, z}; }
+
+   Called for EVERY leaf of the vehicle right before render(), each frame.
+   door.elapsed_millis() is the clock to drive a custom duration with (it
+   restarts whenever door.state() changes); door.signed_z_multiplier() /
+   signed_x_multiplier() carry MTR's sign convention so a plain slide is
+   `out.set = true; out.z = door.signed_z_multiplier() * progress;`.
+   Leaves left with out.set == false stay at their closed position. */
 template <typename State>
-class VehicleScript : public ScriptBase<State, detail::VehicleAdapter> {};
+class VehicleScript : public ScriptBase<State, detail::VehicleAdapter> {
+public:
+    virtual void door_animation(VehicleContext& ctx, State& state,
+                                const Vehicle& vehicle, const DoorLeaf& door,
+                                DoorOffset& out) {
+        (void)ctx; (void)state; (void)vehicle; (void)door; (void)out;
+    }
+};
 
 template <typename State>
 class PidsScript : public ScriptBase<State, detail::PidsAdapter> {};
@@ -471,6 +501,20 @@ struct ScriptBox {
             script.create(ctx, *state, wrapper);
             create_records_state = in->state;
         } else if constexpr (Phase == 1) {
+            /* ABI 17: script-driven door animation — one door_animation()
+               call per leaf BEFORE render(), so render() still sees the
+               frame's leaf answers and may add its own set_door_offset()
+               calls. No-op for modules never named by door_animation_type
+               (the host then passes no leaf table) and for every other
+               script kind (if constexpr drops the branch). */
+            if constexpr (Adapter::RESOURCE_ID == MTR_RESOURCE_VEHICLE) {
+                const int32_t leafCount = ctx.door_leaf_count();
+                for (int32_t i = 0; i < leafCount; i++) {
+                    DoorOffset offset;
+                    script.door_animation(ctx, *state, wrapper, ctx.door_leaf(i), offset);
+                    if (offset.set) ctx.set_door_offset(i, offset.x, offset.z);
+                }
+            }
             script.render(ctx, *state, wrapper);
             recorder().write_output(*out);
         } else {

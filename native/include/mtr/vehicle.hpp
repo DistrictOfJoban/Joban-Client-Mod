@@ -10,6 +10,7 @@
 #pragma once
 
 #include "mtr_native.h"
+#include <cstring>
 #include <stdexcept>
 #include "frame.hpp"
 #include "matrices.hpp"
@@ -55,6 +56,32 @@ namespace door_direction {
     constexpr const char* RIGHT = "right";
     constexpr const char* ALL = "all";
 }
+
+/*
+ * Door phase ids (ABI 17) — the exact strings the JS DoorLeaf getState()
+ * returns for the script-driven door animation hook, so scripts compare
+ * identically on both sides:
+ *   "closed"  — fully closed (or never opened)
+ *   "opening" — doors commanded open, MTR's ramp in progress
+ *   "open"    — fully open / dwelling (or held mid-way by a block)
+ *   "closing" — doors commanded closed, ramp in progress
+ * elapsed_millis() restarts on every change, which is the clock a
+ * custom-duration animation is driven by.
+ */
+namespace door_state {
+    constexpr const char* CLOSED = "closed";
+    constexpr const char* OPENING = "opening";
+    constexpr const char* OPEN = "open";
+    constexpr const char* CLOSING = "closing";
+}
+
+/* Typed form of JcmDoorLeafTable.door_state (values documented in mtr_native.h). */
+enum class DoorState : int32_t {
+    CLOSED  = 0,
+    OPENING = 1,
+    OPEN    = 2,
+    CLOSING = 3
+};
 
 /*
  * Stop status ids (ABI 14) — the FangSu (方速) addon's 暂缓开通 /
@@ -484,6 +511,85 @@ private:
 using Train = Vehicle;
 
 /**
+ * ABI 17: one door leaf of the vehicle, as seen by the script-driven door
+ * animation hook (VehicleScript::door_animation; JS getDoorAnimation).
+ * Mirrors the JS DoorLeaf bean property for property.
+ *
+ * A leaf is one door model part as MTR draws it for a position definition:
+ * the part's doorXMultiplier / doorZMultiplier, whether the definition is
+ * flipped, and the doorway box MTR mapped the part to. The same leaf
+ * recurs for every car of the vehicle, exactly like MTR's own
+ * DoorAnimationType curve is shared by all cars.
+ */
+class DoorLeaf {
+public:
+    DoorLeaf(const JcmDoorLeafTable* table, const JcmDoorLeaf* leaf)
+        : table_(table), leaf_(leaf) {}
+
+    int32_t index() const { return static_cast<int32_t>(leaf_ - (reinterpret_cast<const JcmDoorLeaf*>(table_ + 1))); }
+
+    /* ---- identity ---- */
+
+    /* The part's doorXMultiplier (model properties), raw value. */
+    float x_multiplier() const { return leaf_->x_multiplier; }
+    /* The part's doorZMultiplier (model properties), raw value. */
+    float z_multiplier() const { return leaf_->z_multiplier; }
+    /* xMultiplier with MTR's sign convention applied (flipped ? -x : x). */
+    float signed_x_multiplier() const { return flipped() ? -leaf_->x_multiplier : leaf_->x_multiplier; }
+    /* zMultiplier with MTR's sign convention applied (flipped ? -z : z). */
+    float signed_z_multiplier() const { return flipped() ? -leaf_->z_multiplier : leaf_->z_multiplier; }
+    /* Whether the position definition this leaf is drawn for is flipped. */
+    bool flipped() const { return leaf_->flipped != 0; }
+
+    /* ---- doorway ---- */
+
+    /* True when MTR has this doorway in its open set this frame. When
+       false the host draws the leaf at its closed position and the
+       answer is not consulted — a script cannot force a door open. */
+    bool open() const { return leaf_->open != 0; }
+    /* How far the doorway is blocked by an obstacle (MTR "doorWidth",
+       0 = clear). The host never lets the leaf open less than this. */
+    float blocked() const { return leaf_->blocked; }
+    /* Model-space doorway box (pixels), as MTR mapped the part. */
+    const float* doorway_min() const { return leaf_->doorway_min; }
+    const float* doorway_max() const { return leaf_->doorway_max; }
+
+    /* ---- timing ---- */
+
+    /* MTR's own 0..1 door progress (ramped at MTR's fixed rate). */
+    double door_value() const { return table_->door_value; }
+    /* "closed" / "opening" / "open" / "closing". */
+    StrView getState() const {
+        switch (table_->door_state) {
+            case 1: return make_view(door_state::OPENING, 7);
+            case 2: return make_view(door_state::OPEN, 4);
+            case 3: return make_view(door_state::CLOSING, 7);
+            default: return make_view(door_state::CLOSED, 6);
+        }
+    }
+    DoorState state() const { return static_cast<DoorState>(table_->door_state); }
+    /* Milliseconds since the current state began — the clock a custom
+       open/close duration should be driven by. */
+    double elapsed_millis() const { return table_->elapsed_millis; }
+    /* Milliseconds since the previous frame of this vehicle. */
+    double frame_delta_millis() const { return table_->frame_delta_millis; }
+
+private:
+    const JcmDoorLeafTable* table_;
+    const JcmDoorLeaf* leaf_;
+};
+
+/* ABI 17: the answer of VehicleScript::door_animation for one leaf.
+   x / z are MODEL-SPACE offsets in pixels added to the door part's closed
+   position (same semantics as doorXMultiplier / doorZMultiplier); leave
+   `set` false to keep the leaf closed / unchanged. */
+struct DoorOffset {
+    float x = 0.0f;
+    float z = 0.0f;
+    bool  set = false;
+};
+
+/**
  * VehicleContext — mirrors VehicleScriptContext as seen by JS.
  * Draw calls append into the frame recorder; the host replays them
  * per car / per bogie exactly like ScriptRenderManager.invoke().
@@ -491,7 +597,26 @@ using Train = Vehicle;
 class VehicleContext {
 public:
     VehicleContext(FrameRecorder& frame, const JcmFrameInput& in)
-        : frame_(&frame), input_(&in) {}
+        : frame_(&frame), input_(&in) {
+#if MTR_NATIVE_ABI_VERSION >= 17
+        /* ABI 17: the door-leaf table rides the vehicle snapshot blob right
+           after the header. Only an ABI>=17 host writes it (group-17 blobs
+           only); validate the magic so a zeroed fallback snapshot (dispose
+           without a live buffer) or an older host simply yields "no leaves". */
+        if (in.resource_kind == MTR_RESOURCE_VEHICLE && in.snapshot) {
+            const uint8_t* base = static_cast<const uint8_t*>(in.snapshot);
+            uint32_t magic = 0;
+            std::memcpy(&magic, base + JCM_VEHICLE_DOOR_TABLE_OFFSET, sizeof(magic));
+            if (magic == MTR_DOOR_TABLE_MAGIC) {
+                door_table_ = reinterpret_cast<const JcmDoorLeafTable*>(base + JCM_VEHICLE_DOOR_TABLE_OFFSET);
+                const int32_t count = door_table_->count;
+                if (count < 0 || count > 4096 || door_table_->abi_version < 17) door_table_ = nullptr;
+            }
+        }
+#else
+        (void) in;
+#endif
+    }
 
     /* Model draw style (ABI 16): tint + emissive + translucent bits,
     mirroring the JS wrappers' naturalLight() on steroids. Chain it:
@@ -585,9 +710,50 @@ public:
 
     FrameRecorder& frame() { return *frame_; }
 
+    /* ---- ABI 17: script-driven door animation ("door_animation_type") ----
+       The host lists every door leaf it has seen MTR draw for this vehicle
+       (learned over the first frames); the script answers each leaf with
+       set_door_offset(), either from render() or — the usual way — by
+       overriding VehicleScript::door_animation, which the SDK calls for
+       every leaf right before render(). Leaves without an answer stay at
+       their closed position; MTR's blocked-doorway floor still applies. */
+
+    int32_t door_leaf_count() const { return door_table_ ? door_table_->count : 0; }
+
+    bool has_door_leaves() const { return door_table_ != nullptr && door_table_->count > 0; }
+
+    /* Leaf by index; throws std::out_of_range like Vehicle::car(). */
+    DoorLeaf door_leaf(int32_t i) const {
+        if (!door_table_ || i < 0 || i >= door_table_->count) throw std::out_of_range("Vehicle door leaf index");
+        const JcmDoorLeaf* leaves = reinterpret_cast<const JcmDoorLeaf*>(door_table_ + 1);
+        return DoorLeaf(door_table_, leaves + i);
+    }
+
+    /* Emits JCM_DOOR_OFFSET for leaf i: x / z model-space offsets (pixels)
+       added to the part's closed position this frame. */
+    void set_door_offset(int32_t leaf_index, float x, float z) {
+        if (!door_table_ || leaf_index < 0 || leaf_index >= door_table_->count) return;
+        JcmDoorOffset& r = frame_->push_door_offset(leaf_index);
+        r.x = x;
+        r.z = z;
+    }
+
+    /* Vehicle door phase (same values for every leaf this frame). */
+    DoorState door_state() const { return door_table_ ? static_cast<DoorState>(door_table_->door_state) : DoorState::CLOSED; }
+    StrView getDoorState() const {
+        switch (door_state()) {
+            case DoorState::OPENING: return make_view(door_state::OPENING, 7);
+            case DoorState::OPEN: return make_view(door_state::OPEN, 4);
+            case DoorState::CLOSING: return make_view(door_state::CLOSING, 7);
+            default: return make_view(door_state::CLOSED, 6);
+        }
+    }
+    double door_elapsed_millis() const { return door_table_ ? door_table_->elapsed_millis : 0.0; }
+
 private:
     FrameRecorder* frame_;
     const JcmFrameInput* input_;
+    const JcmDoorLeafTable* door_table_ = nullptr;
 };
 
 } /* namespace mtr */

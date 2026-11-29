@@ -282,6 +282,104 @@ method directly: `vehicle.getDirectionOfDoorOpening()`. Snapshot field:
 `MtrDoorDirection`) — it replaces the former `_pad0`, so older modules and
 the ABI 9/10 layouts are unaffected.
 
+## Script-driven door animation (ABI 17)
+
+MTR positions a door leaf with a closed enum — the part's `doorAnimationType`
+(`STANDARD`, `CONSTANT`, `PLUG_FAST`, `BOUNCY_1`, `R179` …) driven by a fixed
+3.2 s ramp. `"door_animation_type"` lets a **script** own that curve instead,
+so the open/close duration, easing, a plug-then-slide choreography or
+per-doorway logic become pack content. In `mtr_custom_resources.json`, the
+per-vehicle value names a `vehicleScripts` entry exactly like `scriptId`
+does — same declaration, same JS / C++ / mixed reading logic:
+
+```json
+"vehicles": [
+    { "id": "mtr_custom_train_kcx_cab_1", "name": "KCX Cab", "color": "#AAAAAA",
+      "door_animation_type": "cst:kcx_doors" }
+],
+"vehicleScripts": [{
+    "id": "cst:kcx_doors",
+    "scriptLocations": ["mtr:my_pack/natives/kcx_doors"]
+}]
+```
+
+JavaScript answers the synchronous hook
+`getDoorAnimation(ctx, state, vehicle, door)` → `{x, z}` (or `[x, z]`, or a
+bare number for a Z-only slide; no return = closed). A C++ module overrides
+`VehicleScript::door_animation`, which the SDK calls for every leaf right
+before `render()`; answer through `out` (or `ctx.set_door_offset(i, x, z)`
+from `render()`):
+
+```cpp
+void door_animation(VehicleContext& ctx, State& state, const Vehicle& vehicle,
+                    const DoorLeaf& door, DoorOffset& out) override {
+    /* Custom timing: 2 s to open (ease-out), 1.5 s to close (ease-in-out). */
+    const double openMs = 2000, closeMs = 1500;
+    double progress;
+    switch (door.state()) {                       // mtr::DoorState
+        case mtr::DoorState::OPENING: progress = easeOutCubic(door.elapsed_millis() / openMs); break;
+        case mtr::DoorState::OPEN:    progress = 1;                                                 break;
+        case mtr::DoorState::CLOSING: progress = 1 - easeInOut(door.elapsed_millis() / closeMs);    break;
+        default:                      progress = 0;                                                 break;
+    }
+    /* Plug doors: pop out 0.3 px in the first 10 %, then slide. */
+    const float plug = door.x_multiplier() > 0 ? 0.3f * (float)std::min(progress / 0.1, 1.0) : 0;
+    out.set = true;
+    out.x = door.signed_x_multiplier() > 0 ? plug : -plug;   /* model-space pixels */
+    out.z = door.signed_z_multiplier() * (float)progress;
+}
+```
+
+`DoorLeaf` mirrors the JS `door` bean property for property:
+
+| C++ | JS | Meaning |
+| --- | --- | --- |
+| `door.index()` | `door.index` *(not exposed)* | index into the frame's leaf table |
+| `door.x_multiplier()` / `z_multiplier()` | `door.xMultiplier` / `door.zMultiplier` | the part's raw model-property multipliers |
+| `door.signed_x_multiplier()` / `signed_z_multiplier()` | `door.signedXMultiplier` / `signedZMultiplier` | same, with MTR's sign convention (`flipped ? -m : m`) |
+| `door.flipped()` | `door.flipped` | position definition flipped (part drawn rotated 180°) |
+| `door.open()` | `door.open` | MTR has this doorway in its open set this frame |
+| `door.blocked()` | `door.blocked` | doorway blocked amount (MTR "doorWidth"), 0 = clear |
+| `door.doorway_min()` / `doorway_max()` | `door.doorwayMinX` … `door.doorwayMaxZ` | model-space doorway box (pixels) |
+| `door.door_value()` | `door.value` | MTR's own 0..1 progress |
+| `door.getState()` / `door.state()` | `door.state` / `door.stateCode` | `"closed"` / `"opening"` / `"open"` / `"closing"` |
+| `door.elapsed_millis()` | `door.elapsedMs` | ms since the current state began — the clock for custom durations |
+| `door.frame_delta_millis()` | `door.deltaMs` | ms since the previous frame of this vehicle |
+
+Semantics shared by both languages:
+
+- A **leaf** is one door model part as MTR draws it for a position definition
+  (its multipliers, flipped flag and the doorway box it was mapped to); the
+  same leaf recurs for every car of the vehicle, like the built-in curves.
+- `x` / `z` are **model-space offsets in pixels** added to the part's closed
+  position — the same numbers `doorXMultiplier` / `doorZMultiplier` mean.
+- When `door.open` is false (MTR does not consider the doorway open) the leaf
+  is drawn closed and the hook is not consulted; MTR's **blocked floor**
+  still applies (a leaf never opens less than `door.blocked`).
+- `elapsed_millis` restarts on every state change: drive a custom duration
+  with it (`min(elapsed / duration, 1)`), not with `door.value`.
+- The hook runs every frame regardless of the script's `rateLimit`. In JS it
+  is a synchronous call on the render thread — keep it cheap (it runs once
+  per distinct leaf per frame); a throwing hook enters the usual 4 s fail
+  cooldown and doors stay closed meanwhile.
+- A door script assigned only through `door_animation_type` does not get
+  `render()` driven (JS) unless it is also the vehicle's `scriptId`; for C++
+  it is driven every frame like a vehicle script, with its "own cars" being
+  the cars whose doors it animates. States are separate from the `scriptId`
+  instance's `state`.
+- Leaves are learned as MTR draws them, so a native module sees a leaf from
+  the next frame on (one frame of closed doors when a train first appears);
+  JS has no such delay.
+
+Snapshot layout: for ABI 17 modules the host writes `JcmDoorLeafTable`
+(+ `JcmDoorLeaf[]`) at byte offset 192 of the vehicle snapshot blob — right
+after `JcmVehicleSnapshot`, before every pool (ABI 17 modules use their own
+host-side layout group and never share a blob with older modules). Validate
+`magic == MTR_DOOR_TABLE_MAGIC` before reading; the SDK does this in
+`VehicleContext`. Answers travel as `JCM_DOOR_OFFSET` (9) records
+(`JcmDoorOffset`: `leaf_index`, `x`, `z`; 20 bytes, 8-aligned to 24 in the
+record stream). Older modules never emit or read them.
+
 ## Stop status / 暂缓开通 (ABI 14)
 
 `stop.getStopStatus()` reports how the train serves a stop, as one of

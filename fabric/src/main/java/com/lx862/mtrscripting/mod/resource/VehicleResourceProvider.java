@@ -17,6 +17,11 @@ import java.util.Map;
 public class VehicleResourceProvider implements ScriptResourceProvider {
     private final Map<String, VehicleScriptConfiguration> vehicleScripts = new HashMap<>();
     private final Map<String, String> vehicleScriptIds = new HashMap<>();
+    /* Yanyang: script-driven door animation — the per-vehicle
+       "door_animation_type" value (a vehicleScripts entry id) replaces MTR's
+       built-in STANDARD / CONSTANT / PLUG_* curves for every door part of
+       that vehicle. Same script registry and reading logic as scriptId. */
+    private final Map<String, String> doorAnimationScriptIds = new HashMap<>();
     private final List<String> vehiclesWithDisplayCubeHidden = new ObjectArrayList<>();
 
     @Override
@@ -64,6 +69,14 @@ public class VehicleResourceProvider implements ScriptResourceProvider {
                             vehiclesWithDisplayCubeHidden.add(baseId + "_cab_3");
                             vehiclesWithDisplayCubeHidden.add(baseId + "_trailer");
                         }
+
+                        if(vehicleResource.has("door_animation_type")) {
+                            String doorScriptId = vehicleResource.get("door_animation_type").getAsString();
+                            doorAnimationScriptIds.putIfAbsent(baseId + "_cab_1", doorScriptId);
+                            doorAnimationScriptIds.putIfAbsent(baseId + "_cab_2", doorScriptId);
+                            doorAnimationScriptIds.putIfAbsent(baseId + "_cab_3", doorScriptId);
+                            doorAnimationScriptIds.putIfAbsent(baseId + "_trailer", doorScriptId);
+                        }
                     } catch (Exception e) {
                         ScriptResourceProvider.logError("parsing legacy vehicle script '" + baseId + "' in mtr_custom_resources.json", e);
                     }
@@ -84,6 +97,18 @@ public class VehicleResourceProvider implements ScriptResourceProvider {
                         if(shouldHideDisplayCube) {
                             vehiclesWithDisplayCubeHidden.add(baseId);
                         }
+
+                        /* Yanyang: script-driven door animation. The value names a
+                           vehicleScripts entry (JS, C++ or mixed) exactly like
+                           scriptId does; the script's getDoorAnimation /
+                           door_animation hook then owns every door leaf of this
+                           vehicle instead of the part's doorAnimationType. */
+                        if(vehicleObject.has("door_animation_type")) {
+                            String doorScriptId = vehicleObject.get("door_animation_type").getAsString();
+                            if(doorScriptId != null && !doorScriptId.isEmpty()) {
+                                doorAnimationScriptIds.put(baseId, doorScriptId);
+                            }
+                        }
                     } catch (Exception e) {
                         /* Per-entry isolation: one malformed entry used to abort
                            the whole loop AND every remaining provider of this
@@ -101,7 +126,8 @@ public class VehicleResourceProvider implements ScriptResourceProvider {
                         JsonObject scriptObject = entryElement.getAsJsonObject();
                         String scriptEntryId = scriptObject.get("id").getAsString();
                         boolean forceLoad = scriptObject.has("forceLoad") && scriptObject.get("forceLoad").getAsBoolean();
-                        boolean entryReferenced = vehicleScriptIds.values().stream().anyMatch(e -> e.equals(scriptEntryId));
+                        boolean entryReferenced = vehicleScriptIds.values().stream().anyMatch(e -> e.equals(scriptEntryId))
+                                || doorAnimationScriptIds.values().stream().anyMatch(e -> e.equals(scriptEntryId));
 
                         if(entryReferenced || forceLoad) {
                             ParsedScript parsedScript = ScriptResourceProvider.tryParseScript(scriptEntryId, "vehicle", "Vehicle", scriptObject, true, false);
@@ -158,12 +184,35 @@ public class VehicleResourceProvider implements ScriptResourceProvider {
                 MTRScriptingModClient.LOGGER.warn("[MTR Scripting via JCM] Vehicle script \"{}\" is either missing or failed to load! (Used by vehicle {})", scriptEntryId, entryId);
             }
         }
+
+        /* Door animation scripts: same contract as above, phrased for the
+           door_animation_type reference so a mis-typed id is attributable. */
+        for(Map.Entry<String, String> vehicleEntry : doorAnimationScriptIds.entrySet()) {
+            String entryId = vehicleEntry.getKey();
+            String scriptEntryId = vehicleEntry.getValue();
+            VehicleScriptConfiguration doorConfig = vehicleScripts.get(scriptEntryId);
+            if(doorConfig != null) {
+                if(doorConfig.parsedScript() != null && !doorConfig.parsedScript().hasDoorAnimation()) {
+                    MTRScriptingModClient.LOGGER.warn("[MTR Scripting via JCM] Door animation script \"{}\" (door_animation_type of vehicle {}) defines no getDoorAnimation(ctx, state, vehicle, door) function — its doors keep the built-in curve.", scriptEntryId, entryId);
+                }
+                continue;
+            }
+            if(NativeScriptManager.isLoaded(scriptEntryId)) {
+                continue;
+            }
+            if(NativeScriptManager.isSkipped(scriptEntryId)) {
+                MTRScriptingModClient.LOGGER.warn("[MTR Scripting via JCM] Door animation native script \"{}\" is skipped on this platform ({}) — see the earlier nativeLibrary hint.", scriptEntryId, NativeScriptManager.getPlatformKeyExact());
+                continue;
+            }
+            MTRScriptingModClient.LOGGER.warn("[MTR Scripting via JCM] Door animation script \"{}\" is either missing or failed to load! (door_animation_type of vehicle {})", scriptEntryId, entryId);
+        }
     }
 
     @Override
     public void reset() {
         vehicleScripts.clear();
         vehicleScriptIds.clear();
+        doorAnimationScriptIds.clear();
         vehiclesWithDisplayCubeHidden.clear();
         VehicleDataCache.clearData();
     }
@@ -174,6 +223,18 @@ public class VehicleResourceProvider implements ScriptResourceProvider {
 
     public String getVehicleScriptEntryId(String str) {
         return vehicleScriptIds.getOrDefault(str, str);
+    }
+
+    /**
+     * Script entry id driving the door animation of the given vehicle id, or
+     * null when the vehicle uses MTR's built-in doorAnimationType curves.
+     */
+    public String getDoorAnimationScriptEntryId(String vehicleId) {
+        return doorAnimationScriptIds.get(vehicleId);
+    }
+
+    public boolean hasDoorAnimationScripts() {
+        return !doorAnimationScriptIds.isEmpty();
     }
 
     public boolean shouldHideDisplayParts(String vehicleId) {

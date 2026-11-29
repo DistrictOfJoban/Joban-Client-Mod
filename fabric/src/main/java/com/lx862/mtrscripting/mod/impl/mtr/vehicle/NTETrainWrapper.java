@@ -16,7 +16,13 @@ public class NTETrainWrapper extends VehicleWrapper {
 
     @ApiInternal
     public NTETrainWrapper(VehicleScriptContext.DataFetchMode dataFetchMode, VehicleExtension vehicleExtension) {
-        super(dataFetchMode, vehicleExtension);
+        this(dataFetchMode, vehicleExtension, false);
+    }
+
+    /** Yanyang: door-animation variant — skips the per-car canOpenDoors world scans (see VehicleWrapper). */
+    @ApiInternal
+    public NTETrainWrapper(VehicleScriptContext.DataFetchMode dataFetchMode, VehicleExtension vehicleExtension, boolean skipDoorScans) {
+        super(dataFetchMode, vehicleExtension, skipDoorScans);
         int carCount = getCarCount();
         this.lastCarPosition = new ScriptVector3f[carCount];
         this.lastCarRotation = new ScriptVector3f[carCount];

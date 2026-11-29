@@ -135,6 +135,15 @@ public:
         return r;
     }
 
+    /* ABI 17: one door-leaf answer (vehicle scripts driven through
+       "door_animation_type"). See VehicleContext::set_door_offset. */
+    JcmDoorOffset& push_door_offset(int32_t leaf_index) {
+        JcmDoorOffset& r = push_record<JcmDoorOffset>(JCM_DOOR_OFFSET);
+        r.leaf_index = leaf_index;
+        r.x = r.z = 0;
+        return r;
+    }
+
     JcmDrawTextureUpload& push_texture_upload() {
         JcmDrawTextureUpload& r = push_record<JcmDrawTextureUpload>(JCM_DRAW_TEXTURE_UPLOAD);
         r.texture_handle = -1;

@@ -18,6 +18,7 @@
     "mtrscripting.MainRendererPSDMixin",
     "mtrscripting.RenderRouteBaseMixin",
     "mtrscripting.ModelPropertiesPartMixin",
+    "mtrscripting.PartDetailsAccessor",
     "mtrscripting.NativeImageAccessor",
     "mtrscripting.ObjModelAccessor",
     "mtrscripting.OptimizedModelAccessor",

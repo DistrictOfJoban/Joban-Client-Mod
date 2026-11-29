@@ -61,6 +61,40 @@ public abstract class ParsedScript {
     public abstract void invokeRenderFunctions(ScriptInstance<?> instance, Runnable finishCallback);
     public abstract void invokeDisposeFunctions(ScriptInstance<?> instance, Runnable finishCallback);
 
+    /* ---- Yanyang: script-driven door animation (door_animation_type) ----
+       The door hook is a SYNCHRONOUS per-leaf query on the render thread
+       (unlike render(), which is rate-limited and runs on an executor): a
+       door leaf needs its offset in the very frame it is drawn, every frame.
+       Engines that cannot offer a synchronous call simply report
+       hasDoorAnimation() == false and the vehicle keeps its built-in curve. */
+
+    /** Whether the script defines the door hook (JS: getDoorAnimation). */
+    public boolean hasDoorAnimation() {
+        return false;
+    }
+
+    /**
+     * Runs the script's create function on the CALLING thread when it has not
+     * run yet for this instance, so a synchronous query never observes an
+     * uninitialised state. Returns true when the instance is ready.
+     */
+    public boolean ensureCreatedSync(ScriptInstance<?> instance) {
+        return instance.isCreateFunctionInvoked();
+    }
+
+    /**
+     * Queries the door hook for one leaf. {@code door} is the engine-specific
+     * leaf descriptor (JS: a bean with xMultiplier / zMultiplier / flipped /
+     * value / state / elapsedMs ...). Returns the engine's raw return value
+     * (the caller interprets it as {@code {x, z}} model-space offsets in
+     * pixels), or null / {@code Scriptable.NOT_FOUND} when the script gave
+     * no answer or is in its fail cooldown — the leaf then stays at its
+     * closed position.
+     */
+    public Object invokeDoorAnimation(ScriptInstance<?> instance, Object door) {
+        return null;
+    }
+
     public abstract void exposeClassMethod(String name, Method method);
     public abstract void exposeClass(String name, Class<?> cl);
     public abstract void exposeClassInstance(String name, Object classInstance);

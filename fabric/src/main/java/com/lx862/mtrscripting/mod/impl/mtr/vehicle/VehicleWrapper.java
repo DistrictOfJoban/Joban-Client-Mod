@@ -69,6 +69,21 @@ public class VehicleWrapper {
     private final boolean anyVehicleCarVisible;
 
     public VehicleWrapper(VehicleScriptContext.DataFetchMode dataFetchMode, VehicleExtension vehicleExtension) {
+        this(dataFetchMode, vehicleExtension, false);
+    }
+
+    /**
+     * Yanyang: {@code skipDoorScans} builds the wrapper WITHOUT the per-car
+     * {@code canOpenDoors} world scans ({@link #doorLeftOpen} /
+     * {@link #doorRightOpen} then stay false). The script-driven door
+     * animation host (door_animation_type) needs the wrapper once per
+     * vehicle per frame on the render thread purely for the script's
+     * {@code vehicle} argument — it would otherwise pay hundreds of block
+     * lookups per train per frame for door-open flags that only matter to
+     * render()/PIDS-style consumers. MTR's own open set is handed to the
+     * hook through {@link DoorLeaf#isOpen()} instead.
+     */
+    protected VehicleWrapper(VehicleScriptContext.DataFetchMode dataFetchMode, VehicleExtension vehicleExtension, boolean skipDoorScans) {
         this.vehicleExtension = vehicleExtension;
         this.doorLeftOpen = new boolean[getCarCount()];
         this.doorRightOpen = new boolean[getCarCount()];
@@ -90,13 +105,15 @@ public class VehicleWrapper {
                 })
                 .collect(Collectors.toCollection(ObjectArrayList::new));
 
-        for(int i = 0; i < getCarCount(); i++) {
-            PositionAndRotation posAndRotation = posAndRotations.get(i);
-            double halfWidth = getWidth(i) / 2;
-            double halfLength = getLength(i) / 2;
+        if(!skipDoorScans) {
+            for(int i = 0; i < getCarCount(); i++) {
+                PositionAndRotation posAndRotation = posAndRotations.get(i);
+                double halfWidth = getWidth(i) / 2;
+                double halfLength = getLength(i) / 2;
 
-            this.doorLeftOpen[i] = getDoorValue() > 0 && MTRUtil.canOpenDoors(new Box(-halfWidth - 0.1, -1, -halfLength, -halfWidth, 1, halfLength), posAndRotation);
-            this.doorRightOpen[i] = getDoorValue() > 0 && MTRUtil.canOpenDoors(new Box(halfWidth, -1, -halfLength, halfWidth + 0.1, 1, halfLength), posAndRotation);
+                this.doorLeftOpen[i] = getDoorValue() > 0 && MTRUtil.canOpenDoors(new Box(-halfWidth - 0.1, -1, -halfLength, -halfWidth, 1, halfLength), posAndRotation);
+                this.doorRightOpen[i] = getDoorValue() > 0 && MTRUtil.canOpenDoors(new Box(halfWidth, -1, -halfLength, halfWidth + 0.1, 1, halfLength), posAndRotation);
+            }
         }
 
         this.stopsData = StopsData.constructData(dataFetchMode, vehicleExtension);
