@@ -270,7 +270,7 @@ public class VehicleResourceProvider implements ScriptResourceProvider {
         final int clampedOpen = com.lx862.jcm.mod.data.DoorAnimationTiming.clamp(open);
         final int clampedClose = com.lx862.jcm.mod.data.DoorAnimationTiming.clamp(close);
         if (clampedOpen != open || clampedClose != close) {
-            MTRScriptingModClient.LOGGER.warn("[MTR Scripting via JCM] Vehicle {}: "door_animation_time" {} / {} ms is outside [{}, {}] — clamped to {} / {} ms.", vehicleId, open, close,
+            MTRScriptingModClient.LOGGER.warn("[MTR Scripting via JCM] Vehicle {}: \"door_animation_time\" {} / {} ms is outside [{}, {}] — clamped to {} / {} ms.", vehicleId, open, close,
                     com.lx862.jcm.mod.data.DoorAnimationTiming.MIN_MOVE_TIME, com.lx862.jcm.mod.data.DoorAnimationTiming.MAX_MOVE_TIME, clampedOpen, clampedClose);
         }
         return new int[] {clampedOpen, clampedClose};
