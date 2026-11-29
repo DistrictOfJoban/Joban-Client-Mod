@@ -256,13 +256,13 @@ public class VehicleResourceProvider implements ScriptResourceProvider {
             final JsonObject object = element.getAsJsonObject();
             final JsonElement openElement = object.has("open") ? object.get("open") : null;
             final JsonElement closeElement = object.has("close") ? object.get("close") : null;
-            if ((openElement == null || !openElement.getAsJsonPrimitive().isNumber()) && (closeElement == null || !closeElement.getAsJsonPrimitive().isNumber())) {
+            if (!isNumber(openElement) && !isNumber(closeElement)) {
                 MTRScriptingModClient.LOGGER.warn("[MTR Scripting via JCM] Vehicle {}: "door_animation_time" must be a number or an object with numeric "open" / "close" — ignoring it.", vehicleId);
                 return null;
             }
             final int fallback = com.lx862.jcm.mod.data.DoorAnimationTiming.DEFAULT_MOVE_TIME;
-            open = openElement != null && openElement.getAsJsonPrimitive().isNumber() ? openElement.getAsInt() : fallback;
-            close = closeElement != null && closeElement.getAsJsonPrimitive().isNumber() ? closeElement.getAsInt() : fallback;
+            open = isNumber(openElement) ? openElement.getAsInt() : fallback;
+            close = isNumber(closeElement) ? closeElement.getAsInt() : fallback;
         } else {
             MTRScriptingModClient.LOGGER.warn("[MTR Scripting via JCM] Vehicle {}: "door_animation_time" must be a number or an object with numeric "open" / "close" — ignoring it.", vehicleId);
             return null;
@@ -303,6 +303,10 @@ public class VehicleResourceProvider implements ScriptResourceProvider {
     /** {open, close} door durations in ms declared for this vehicle id, or null when it keeps MTR's 3200 ms. */
     public int[] getDoorAnimationTime(String vehicleId) {
         return doorAnimationTimes.get(vehicleId);
+    }
+
+    private static boolean isNumber(JsonElement element) {
+        return element != null && element.isJsonPrimitive() && element.getAsJsonPrimitive().isNumber();
     }
 
     /** Vehicle id → {open, close} — the complete "door_animation_time" table (for the timing registry / server sync). */

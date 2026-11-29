@@ -341,7 +341,7 @@ public final class DoorAnimationHost {
                 state.jsListDirty = true;
             }
             if (!instance.isCreateFunctionInvoked() && !instance.isDisposing()) {
-                script(instance).ensureCreatedSync(instance);
+                instance.getScript().ensureCreatedSync(instance);
             }
         }
         if (state.jsListDirty) {
@@ -349,10 +349,6 @@ public final class DoorAnimationHost {
             state.jsList.addAll(state.jsInstances.values());
             state.jsListDirty = false;
         }
-    }
-
-    private static ParsedScript script(VehicleScriptInstance instance) {
-        return instance.getScript();
     }
 
     /** Whether {@code scriptId} is one of this vehicle's door_animation_type scripts. */

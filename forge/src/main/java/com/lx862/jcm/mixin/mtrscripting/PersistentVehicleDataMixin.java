@@ -26,7 +26,7 @@ public abstract class PersistentVehicleDataMixin {
     @Shadow
     public abstract int getAdjustedDoorMultiplier(VehicleExtraData vehicleExtraData);
 
-    @ModifyConstant(method = "tick", constant = @Constant(double = 3200.0), require = 0, expect = 0)
+    @ModifyConstant(method = "tick", constant = @Constant(doubleValue = 3200.0), require = 0, expect = 0)
     private double jsblock$doorMoveTime(double original, double railProgress, long millisElapsed, VehicleExtraData vehicleExtraData) {
         final int multiplier = getAdjustedDoorMultiplier(vehicleExtraData);
         if (multiplier == 0) return original;

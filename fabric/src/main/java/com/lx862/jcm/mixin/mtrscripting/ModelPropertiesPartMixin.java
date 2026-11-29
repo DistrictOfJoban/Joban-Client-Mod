@@ -92,7 +92,7 @@ public class ModelPropertiesPartMixin extends ModelPropertiesPartSchema {
      * value ramps over that duration instead, so the scale factor must follow
      * it or the windows would open at the wrong moment.
      */
-    @ModifyConstant(method = "lambda$renderNormal$25", constant = @Constant(double = 3200.0), require = 0, expect = 0)
+    @ModifyConstant(method = "lambda$renderNormal$25", constant = @Constant(doubleValue = 3200.0), require = 0, expect = 0)
     private double jsblock$doorWindowScale(double original, boolean flashing, VehicleExtension vehicle, ObjectArrayList<ObjectDoubleImmutablePair<Box>> openDoorways, GraphicsHolder graphicsHolder, int light, ObjectIntImmutablePair<QueuedRenderLayer> renderProperties, @Coerce Object partDetails) {
         if (vehicle == null || doorXMultiplier == 0 && doorZMultiplier == 0 || !DoorAnimationHost.isDriven(vehicle)) {
             return original;
