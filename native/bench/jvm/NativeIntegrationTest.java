@@ -215,7 +215,7 @@ public class NativeIntegrationTest {
    module=NativeScriptManager.loadFromDeclaration("test:probe",new JsonPrimitive("test:"+prefix+"api_probe"+ext));
    check(ShmPoller.active(),"poller attached to the shared region");
    check(NativeChannel.describe().contains("no JNI"),"census advertises the JNI-free poller plane: "+NativeChannel.describe());
-   check(module!=null&&module.getAbiVersion()==16,"module loads over the poller CMD_OPEN");
+   check(module!=null&&module.getAbiVersion()==17,"module loads over the poller CMD_OPEN");
    check("test:api_probe".equals(module.getScriptId()),"module identity over the poller commands");
    NativeScriptManager.configure("test:probe",JsonParser.parseString("{\"message\":\"原生 API\"}"),"test:natives/api_probe");
    Fixture poller=new Fixture();
@@ -246,7 +246,7 @@ public class NativeIntegrationTest {
    check(NativeChannel.activeTransport()==NativeChannel.Transport.PANAMA_FFM,"PANAMA_FFM selected");
    check(NativeChannel.describe().contains("no JNI"),"census advertises the JNI-free FFM plane");
    module=NativeScriptManager.loadFromDeclaration("test:probe",new JsonPrimitive("test:"+prefix+"api_probe"+ext));
-   check(module!=null&&module.getAbiVersion()==16,"module loads over jcm_module_open");
+   check(module!=null&&module.getAbiVersion()==17,"module loads over jcm_module_open");
    check("test:api_probe".equals(module.getScriptId()),"module identity via jcm_module_script_id");
    NativeScriptManager.configure("test:probe",JsonParser.parseString("{\"message\":\"原生 API\"}"),"test:natives/api_probe");
    Fixture ffm=new Fixture();
