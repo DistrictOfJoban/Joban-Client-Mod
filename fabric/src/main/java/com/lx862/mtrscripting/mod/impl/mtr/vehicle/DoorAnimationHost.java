@@ -1,5 +1,6 @@
 package com.lx862.mtrscripting.mod.impl.mtr.vehicle;
 
+import com.lx862.jcm.mod.data.DoorAnimationTiming;
 import com.lx862.jcm.nativeapi.NativeScriptManager;
 import com.lx862.mtrscripting.core.primitive.ParsedScript;
 import com.lx862.mtrscripting.core.primitive.UniqueKey;
@@ -10,12 +11,16 @@ import com.lx862.mtrscripting.lib.org.mozilla.javascript.ScriptableObject;
 import com.lx862.mtrscripting.lib.org.mozilla.javascript.Undefined;
 import com.lx862.mtrscripting.mod.MTRScriptingModClient;
 import com.lx862.mtrscripting.mod.impl.mtr.MTRContentScripting;
+import com.lx862.mtrscripting.mod.network.packet.data.DoorAnimationTimingC2SPacket;
 import com.lx862.mtrscripting.mod.resource.MtrScriptingResourceManager;
 import com.lx862.mtrscripting.mod.resource.VehicleResourceProvider;
 import org.mtr.core.data.VehicleCar;
 import org.mtr.mapping.holder.Box;
+import org.mtr.mapping.holder.ClientWorld;
+import org.mtr.mapping.holder.MinecraftClient;
 import org.mtr.mod.data.VehicleExtension;
 
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -33,15 +38,19 @@ import java.util.concurrent.ConcurrentHashMap;
  * JavaScript ({@code getDoorAnimation(ctx, state, vehicle, door)}) or in C++
  * ({@code VehicleScript::door_animation}, native ABI 17) — so open/close
  * timing, easing, plug-then-slide choreography or per-doorway logic become
- * pack content.
+ * pack content. The pack declares the resulting open / close durations
+ * ({@code door_animation_time}) so the client door-value ramp and the
+ * <em>server's departure hold</em> follow them (see {@link DoorAnimationTiming}):
+ * the train only leaves once the custom closing animation has finished.
  *
  * <h2>Flow per frame (render thread)</h2>
  * <ol>
- *   <li>{@link #prepare} — once per vehicle, from RenderVehiclesMixin: resolve
- *       the vehicle's door script ids (memoised per car list), track the door
- *       phase (closed / opening / open / closing + elapsed ms, the clock a
- *       custom-duration animation should be driven by), clear the per-frame
- *       caches and make sure the JS door instance has run create().</li>
+ *   <li>{@link #prepare} — once per vehicle, from RenderVehiclesMixin BEFORE
+ *       anything else touches the vehicle: resolve the vehicle's door script
+ *       ids (memoised per car list), track the door phase (closed / opening /
+ *       open / closing + elapsed ms, the clock a custom-duration animation is
+ *       driven by), clear the per-frame caches and make sure the JS door
+ *       instances have run create().</li>
  *   <li>{@code NativeVehicleDriver.renderOne} asks {@link #tableFor} for the
  *       leaf table and marshals it into the ABI 17 vehicle snapshot; the
  *       module answers with JCM_DOOR_OFFSET records, landed through
@@ -58,9 +67,11 @@ import java.util.concurrent.ConcurrentHashMap;
  * of closed doors when a train first appears, for native scripts only).
  * JS is synchronous and has no such delay.
  *
- * <p>Thread-safety: everything runs on the render thread except
- * {@link #tick}/{@link #reset} (client tick / reload) — hence the concurrent
- * maps for the two top-level tables only.
+ * <p>Thread-safety: {@link #prepare}/{@link #offsetFor} run on the render
+ * thread; {@link #clientTick} (world change → timing sync packet) and
+ * {@link #tick} (despawn sweep) on the client tick thread; {@link #reset} on
+ * reload. The two top-level tables are concurrent maps, every {@link VehicleState}
+ * is owned by the render thread (the sweep only removes whole entries).
  */
 public final class DoorAnimationHost {
     /** Vehicles unseen for this long are declared despawned (same horizon as NativeVehicleDriver). */
@@ -75,20 +86,32 @@ public final class DoorAnimationHost {
     /* Data                                                                */
     /* ------------------------------------------------------------------ */
 
-    /** Leaf identity: part multipliers + flipped + the doorway box MTR mapped the part to. */
+    /**
+     * Leaf identity: part multipliers + flipped + the doorway box MTR mapped
+     * the part to. Stored keys are immutable in practice; {@link #set} exists
+     * for the render thread's reusable LOOKUP probe so a frame does not
+     * allocate a key per door part (never store a probe).
+     */
     static final class LeafKey {
-        final double xMultiplier;
-        final double zMultiplier;
-        final boolean flipped;
-        final Box doorway;
-        final int hash;
+        double xMultiplier;
+        double zMultiplier;
+        boolean flipped;
+        Box doorway;
+        int hash;
 
         LeafKey(double xMultiplier, double zMultiplier, boolean flipped, Box doorway) {
+            set(xMultiplier, zMultiplier, flipped, doorway);
+        }
+
+        LeafKey set(double xMultiplier, double zMultiplier, boolean flipped, Box doorway) {
             this.xMultiplier = xMultiplier;
             this.zMultiplier = zMultiplier;
             this.flipped = flipped;
             this.doorway = doorway;
-            this.hash = Objects.hash(xMultiplier, zMultiplier, flipped, doorway);
+            long bits = Double.doubleToLongBits(xMultiplier) * 31 + Double.doubleToLongBits(zMultiplier);
+            bits = bits * 31 + (flipped ? 1231 : 1237);
+            this.hash = (int) (bits * 31 + Objects.hashCode(doorway));
+            return this;
         }
 
         @Override
@@ -109,20 +132,30 @@ public final class DoorAnimationHost {
     /** Per vehicle. Lives until the vehicle despawns or a reload. */
     static final class VehicleState {
         final String hexId;
+        volatile long lastSeen;
+        /* Render-thread owned from here on. */
         VehicleExtension vehicle;
-        /** Distinct door script ids of this vehicle's cars. */
+        /** Distinct door script ids of this vehicle's cars; rebuilt only when the car-id memo changes. */
         final List<String> scriptIds = new ArrayList<>(2);
-        /** JS door instances, one per JS door script id (native ids have no instance here). */
-        final List<VehicleScriptInstance> jsInstances = new ArrayList<>(2);
+        DoorIdsMemo memo;
+        /** JS door instances per script id (created once; replaced when retired). */
+        final Map<String, VehicleScriptInstance> jsInstances = new HashMap<>(2);
+        /** Snapshot of {@link #jsInstances} values for iteration without per-frame allocation. */
+        final List<VehicleScriptInstance> jsList = new ArrayList<>(2);
+        boolean jsListDirty;
         /** Learned leaves; index == native leaf index. */
         final List<LeafKey> leaves = new ArrayList<>();
         final Map<LeafKey, Integer> leafIndex = new HashMap<>();
+        final LeafKey probe = new LeafKey(0, 0, false, null);
         /** x,z per leaf, written by JCM_DOOR_OFFSET records, zeroed every frame. */
         float[] nativeOffsets = new float[0];
         /** Marshalled into the ABI 17 snapshot (leaves: STRIDE floats each). */
         final NativeScriptManager.VehicleDoorTable table = new NativeScriptManager.VehicleDoorTable();
         /** Per-frame JS results (leaf -> {x, z}). */
         final Map<LeafKey, double[]> frameCache = new HashMap<>();
+        /** Declared door durations of this vehicle (longest over its cars). */
+        int openMs = DoorAnimationTiming.DEFAULT_MOVE_TIME;
+        int closeMs = DoorAnimationTiming.DEFAULT_MOVE_TIME;
         /* Door phase. */
         int doorState;
         long stateStartNanos;
@@ -134,8 +167,8 @@ public final class DoorAnimationHost {
         /* Lightweight wrapper for the JS hook, built lazily once per frame. */
         VehicleWrapper wrapper;
         final DoorLeaf scratch = new DoorLeaf();
-        long lastSeen;
         boolean warnedFull;
+        boolean warnedScriptError;
         /* Diagnostic: frames prepared without the render hook ever asking
            for a leaf — the mixin redirects did not apply (MTR changed). */
         int framesPrepared;
@@ -159,7 +192,11 @@ public final class DoorAnimationHost {
     static final class DoorIdsMemo {
         final String[] carVehicleIds;
         final String[] doorIds;
-        long lastSeen = System.nanoTime();
+        /* Longest declared door durations over the cars (DEFAULT when none). */
+        int openMs = DoorAnimationTiming.DEFAULT_MOVE_TIME;
+        int closeMs = DoorAnimationTiming.DEFAULT_MOVE_TIME;
+        boolean timingsEmpty = true;
+        volatile long lastSeen = System.nanoTime();
 
         DoorIdsMemo(String[] carVehicleIds, String[] doorIds) {
             this.carVehicleIds = carVehicleIds;
@@ -180,28 +217,34 @@ public final class DoorAnimationHost {
     private static final Map<String, VehicleState> STATES = new ConcurrentHashMap<>();
     private static final Map<String, DoorIdsMemo> MEMOS = new ConcurrentHashMap<>();
 
+    /* Client tick: world identity for the join / world-change sync. */
+    private static volatile Object lastWorldData;
+    private static volatile boolean timingsDirty = true;
+
     /* ------------------------------------------------------------------ */
     /* Per-frame                                                           */
     /* ------------------------------------------------------------------ */
 
     /**
      * Once per vehicle per rendered frame, BEFORE NativeVehicleDriver renders
-     * the vehicle (the native leaf table is marshalled there). Cheap for
-     * every train without a door script: one map probe and out.
+     * the vehicle (the native leaf table is marshalled there) and before any
+     * door leaf is drawn. Cheap for every train without a door script: one
+     * map probe and out.
      */
     public static void prepare(VehicleExtension vehicle) {
         if (vehicle == null) return;
         final VehicleResourceProvider provider = MtrScriptingResourceManager.vehicle;
-        if (!provider.hasDoorAnimationScripts()) return;
+        if (!provider.hasDoorAnimationScripts() && !provider.hasDoorAnimationTimes()) return;
         final String hexId = vehicle.getHexId();
-        final String[] doorIds = doorIdsOf(vehicle);
+        final DoorIdsMemo memo = doorIdsOf(vehicle);
+        final String[] doorIds = memo.doorIds;
         final long now = System.nanoTime();
         VehicleState state = STATES.get(hexId);
-        if (doorIds.length == 0) {
-            /* The vehicle carries no door script (any more — a reload may
-               have removed it): drop the learned leaves so a later re-add
-               starts clean. Its JS instance is retired by the instance
-               manager's shouldInvalidate sweep / scriptManager.reset(). */
+        if (doorIds.length == 0 && memo.timingsEmpty) {
+            /* The vehicle carries neither a door script nor timings (any
+               more — a reload may have removed them): drop the learned leaves
+               so a later re-add starts clean. Its JS instance is retired by
+               the instance manager's shouldInvalidate sweep / scriptManager.reset(). */
             if (state != null) STATES.remove(hexId);
             return;
         }
@@ -212,8 +255,17 @@ public final class DoorAnimationHost {
         }
         state.vehicle = vehicle;
         state.lastSeen = now;
-        state.scriptIds.clear();
-        for (int i = 0; i < doorIds.length; i++) state.scriptIds.add(doorIds[i]);
+        if (state.memo != memo) {
+            /* Car list or pack changed: refresh the script ids and the JS instances. */
+            state.memo = memo;
+            state.scriptIds.clear();
+            for (int i = 0; i < doorIds.length; i++) state.scriptIds.add(doorIds[i]);
+            state.openMs = memo.openMs;
+            state.closeMs = memo.closeMs;
+            state.jsInstances.keySet().retainAll(state.scriptIds);
+            state.jsListDirty = true;
+            state.phaseInitialised = false;
+        }
         if (!state.hookSeen && !state.warnedNoHook) {
             /* Count only frames in which MTR actually draws a car of this
                vehicle (ray-traced visibility) — a culled train never asks. */
@@ -241,6 +293,8 @@ public final class DoorAnimationHost {
             state.doorState = newState;
             state.stateStartNanos = now;
             state.phaseInitialised = true;
+            /* A throwing script is reported once per door phase, not per frame. */
+            state.warnedScriptError = false;
         }
         state.doorValue = doorValue;
         state.elapsedMs = (now - state.stateStartNanos) / 1_000_000.0;
@@ -260,27 +314,45 @@ public final class DoorAnimationHost {
         table.doorValue = doorValue;
         table.elapsedMillis = state.elapsedMs;
         table.frameDeltaMillis = state.deltaMs;
+        table.openMillis = state.openMs;
+        table.closeMillis = state.closeMs;
         table.count = Math.min(state.leaves.size(), NativeScriptManager.DOOR_MAX_LEAVES);
 
-        /* ---- JS door instances ---- */
-        state.jsInstances.clear();
+        /* ---- JS door instances: create() runs inline on first use so the very
+           first query already sees an initialised state. ---- */
         for (int i = 0; i < doorIds.length; i++) {
             final String scriptId = doorIds[i];
-            final VehicleResourceProvider.VehicleScriptConfiguration config = provider.getVehicleScript(scriptId);
-            if (config == null || config.parsedScript() == null) continue;
-            final ParsedScript script = config.parsedScript();
-            if (!script.hasDoorAnimation()) continue;
-            final VehicleScriptInstance instance = (VehicleScriptInstance) MTRContentScripting.getScriptManager()
-                    .getInstanceManager().getInstance(new UniqueKey("vehicle_door", hexId, scriptId),
-                            () -> new VehicleScriptInstance(new VehicleScriptContext(vehicle, scriptId, new int[0]), vehicle, script));
-            if (instance == null) continue;
-            /* create() runs inline here (not on the executor) so the very
-               first query already sees an initialised state; a throwing
-               create() enters the script's fail cooldown and is retried
-               every prepare() after it. */
-            if (!instance.isDisposing()) script.ensureCreatedSync(instance);
-            state.jsInstances.add(instance);
+            VehicleScriptInstance instance = state.jsInstances.get(scriptId);
+            if (instance != null && (instance.isDisposing() || instance.shouldInvalidate())) {
+                state.jsInstances.remove(scriptId);
+                state.jsListDirty = true;
+                instance = null;
+            }
+            if (instance == null) {
+                final VehicleResourceProvider.VehicleScriptConfiguration config = provider.getVehicleScript(scriptId);
+                if (config == null || config.parsedScript() == null) continue;
+                final ParsedScript script = config.parsedScript();
+                if (!script.hasDoorAnimation()) continue;
+                instance = (VehicleScriptInstance) MTRContentScripting.getScriptManager()
+                        .getInstanceManager().getInstance(new UniqueKey("vehicle_door", hexId, scriptId),
+                                () -> new VehicleScriptInstance(new VehicleScriptContext(vehicle, scriptId, new int[0]), vehicle, script));
+                if (instance == null) continue;
+                state.jsInstances.put(scriptId, instance);
+                state.jsListDirty = true;
+            }
+            if (!instance.isCreateFunctionInvoked() && !instance.isDisposing()) {
+                script(instance).ensureCreatedSync(instance);
+            }
         }
+        if (state.jsListDirty) {
+            state.jsList.clear();
+            state.jsList.addAll(state.jsInstances.values());
+            state.jsListDirty = false;
+        }
+    }
+
+    private static ParsedScript script(VehicleScriptInstance instance) {
+        return instance.getScript();
     }
 
     /** Whether {@code scriptId} is one of this vehicle's door_animation_type scripts. */
@@ -307,13 +379,8 @@ public final class DoorAnimationHost {
         final VehicleState state = STATES.get(vehicle.getHexId());
         if (state == null) return null;
         state.hookSeen = true;
-        return offsetFor(state, xMultiplier, zMultiplier, flipped, doorway, doorOpen, blocked);
-    }
-
-    private static double[] offsetFor(VehicleState state, double xMultiplier, double zMultiplier,
-                                      boolean flipped, Box doorway, boolean doorOpen, double blocked) {
-        final LeafKey key = new LeafKey(xMultiplier, zMultiplier, flipped, doorway);
-        Integer index = state.leafIndex.get(key);
+        final LeafKey probe = state.probe.set(xMultiplier, zMultiplier, flipped, doorway);
+        Integer index = state.leafIndex.get(probe);
         if (index == null) {
             if (state.leaves.size() >= NativeScriptManager.DOOR_MAX_LEAVES) {
                 if (!state.warnedFull) {
@@ -323,6 +390,7 @@ public final class DoorAnimationHost {
                 return null;
             }
             index = state.leaves.size();
+            final LeafKey key = new LeafKey(xMultiplier, zMultiplier, flipped, doorway);
             state.leaves.add(key);
             state.leafIndex.put(key, index);
             state.growLeafArrays();
@@ -351,47 +419,51 @@ public final class DoorAnimationHost {
                exactly like every built-in type. */
             return NO_OFFSET;
         }
-        double[] offset = state.frameCache.get(key);
+        double[] offset = state.frameCache.get(probe);
         if (offset == null) {
-            offset = queryJs(state, key, blocked);
+            offset = queryJs(state, xMultiplier, zMultiplier, flipped, doorway, blocked);
             if (offset == null) {
                 /* Native answer (ABI 17 JCM_DOOR_OFFSET) or closed. */
                 final float[] nativeOffsets = state.nativeOffsets;
                 offset = new double[] {nativeOffsets[i * 2], nativeOffsets[i * 2 + 1]};
             }
-            state.frameCache.put(key, offset);
+            state.frameCache.put(probe, offset);
         }
         /* MTR's blocked floor: a leaf never opens LESS than the doorway's
            blocked amount (same direct term as PersistentVehicleData). */
         final double direct = blocked * zMultiplier * (flipped ? -1 : 1);
         if (Math.abs(direct) > Math.abs(offset[1])) {
             offset = new double[] {offset[0], direct};
-            state.frameCache.put(key, offset);
+            state.frameCache.put(probe, offset);
         }
         return offset;
     }
 
-    private static double[] queryJs(VehicleState state, LeafKey key, double blocked) {
-        final List<VehicleScriptInstance> instances = state.jsInstances;
+    private static double[] queryJs(VehicleState state, double xMultiplier, double zMultiplier, boolean flipped, Box doorway, double blocked) {
+        final List<VehicleScriptInstance> instances = state.jsList;
         if (instances.isEmpty()) return null;
-        if (state.wrapper == null) {
-            try {
+        try {
+            if (state.wrapper == null) {
                 state.wrapper = new NTETrainWrapper(VehicleScriptContext.DataFetchMode.SKIP, state.vehicle, true);
-            } catch (Throwable t) {
-                MTRScriptingModClient.LOGGER.error("[MTR Scripting via JCM] Door animation: failed to build the vehicle wrapper for {}", state.hexId, t);
-                return null;
             }
-        }
-        final DoorLeaf leaf = state.scratch;
-        leaf.set(key.xMultiplier, key.zMultiplier, key.flipped, true, blocked, state.doorValue, state.doorState, state.elapsedMs, state.deltaMs, key.doorway);
-        for (int i = 0; i < instances.size(); i++) {
-            final VehicleScriptInstance instance = instances.get(i);
-            final ParsedScript script = instance.getScript();
-            if (!instance.isCreateFunctionInvoked() || instance.isDisposing()) continue;
-            instance.setWrapperObject(state.wrapper);
-            final Object result = script.invokeDoorAnimation(instance, leaf);
-            final double[] offset = parseDoorOffset(result);
-            if (offset != null) return offset;
+            final DoorLeaf leaf = state.scratch;
+            leaf.set(xMultiplier, zMultiplier, flipped, true, blocked, state.doorValue, state.doorState, state.elapsedMs, state.deltaMs, doorway, state.openMs, state.closeMs);
+            for (int i = 0; i < instances.size(); i++) {
+                final VehicleScriptInstance instance = instances.get(i);
+                if (!instance.isCreateFunctionInvoked() || instance.isDisposing()) continue;
+                instance.setWrapperObject(state.wrapper);
+                final Object result = instance.getScript().invokeDoorAnimation(instance, leaf);
+                final double[] offset = parseDoorOffset(result);
+                if (offset != null) return offset;
+            }
+        } catch (Throwable t) {
+            /* Nothing from a script may escape into MTR's render loop. The
+               script engine already started its own fail cooldown when it
+               threw; this guard covers the host-side wrapper / parsing. */
+            if (!state.warnedScriptError) {
+                state.warnedScriptError = true;
+                MTRScriptingModClient.LOGGER.error("[MTR Scripting via JCM] Door animation for vehicle {} failed — doors fall back to their closed position until the script recovers", state.hexId, t);
+            }
         }
         return null;
     }
@@ -399,36 +471,84 @@ public final class DoorAnimationHost {
     /**
      * Accepted return shapes: {@code {x, z}} (either property optional),
      * {@code [x, z]}, a bare number (Z slide only), or nothing / null /
-     * undefined for "no offset this frame".
+     * undefined for "no offset this frame". Runs inside a Rhino Context so
+     * accessor properties / valueOf conversions are legal, and never throws.
      */
     static double[] parseDoorOffset(Object result) {
         if (result == null || result == Scriptable.NOT_FOUND || result instanceof Undefined) return null;
-        double x = 0, z = 0;
-        boolean any = false;
-        if (result instanceof NativeArray) {
-            final NativeArray array = (NativeArray) result;
-            if (array.size() > 0) {
-                x = Context.toNumber(ScriptableObject.getProperty(array, 0));
+        Context cx = null;
+        try {
+            cx = Context.enter();
+            double x = 0, z = 0;
+            boolean any = false;
+            if (result instanceof NativeArray) {
+                final NativeArray array = (NativeArray) result;
+                if (array.size() > 0) {
+                    x = Context.toNumber(ScriptableObject.getProperty(array, 0));
+                    any = true;
+                }
+                if (array.size() > 1) {
+                    z = Context.toNumber(ScriptableObject.getProperty(array, 1));
+                    any = true;
+                }
+            } else if (result instanceof Scriptable) {
+                final Scriptable object = (Scriptable) result;
+                final Object xValue = ScriptableObject.getProperty(object, "x");
+                final Object zValue = ScriptableObject.getProperty(object, "z");
+                if (xValue instanceof Number) { x = ((Number) xValue).doubleValue(); any = true; }
+                if (zValue instanceof Number) { z = ((Number) zValue).doubleValue(); any = true; }
+            } else if (result instanceof Number) {
+                z = ((Number) result).doubleValue();
                 any = true;
             }
-            if (array.size() > 1) {
-                z = Context.toNumber(ScriptableObject.getProperty(array, 1));
-                any = true;
-            }
-        } else if (result instanceof Scriptable) {
-            final Scriptable object = (Scriptable) result;
-            final Object xValue = ScriptableObject.getProperty(object, "x");
-            final Object zValue = ScriptableObject.getProperty(object, "z");
-            if (xValue instanceof Number) { x = ((Number) xValue).doubleValue(); any = true; }
-            if (zValue instanceof Number) { z = ((Number) zValue).doubleValue(); any = true; }
-        } else if (result instanceof Number) {
-            z = ((Number) result).doubleValue();
-            any = true;
+            if (!any) return null;
+            if (Double.isNaN(x) || Double.isInfinite(x)) x = 0;
+            if (Double.isNaN(z) || Double.isInfinite(z)) z = 0;
+            return new double[] {x, z};
+        } catch (Throwable t) {
+            return null;
+        } finally {
+            if (cx != null) Context.exit();
         }
-        if (!any) return null;
-        if (Double.isNaN(x) || Double.isInfinite(x)) x = 0;
-        if (Double.isNaN(z) || Double.isInfinite(z)) z = 0;
-        return new double[] {x, z};
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* MTR PartDetails access (package-private class — read reflectively)  */
+    /* ------------------------------------------------------------------ */
+
+    private static volatile Field doorwayField;
+    private static volatile Field flippedField;
+    private static volatile boolean fieldsResolved;
+
+    private static void resolvePartDetailsFields(Object partDetails) {
+        if (fieldsResolved) return;
+        try {
+            final Class<?> type = partDetails.getClass();
+            final Field doorway = type.getDeclaredField("doorway");
+            final Field flipped = type.getDeclaredField("flipped");
+            doorway.setAccessible(true);
+            flipped.setAccessible(true);
+            doorwayField = doorway;
+            flippedField = flipped;
+        } catch (Throwable t) {
+            MTRScriptingModClient.LOGGER.warn("[MTR Scripting via JCM] Door animation: MTR's ModelPropertiesPart$PartDetails has no doorway/flipped fields on this build — doors keep their built-in curve ({})", t.toString());
+            doorwayField = null;
+            flippedField = null;
+        }
+        fieldsResolved = true;
+    }
+
+    /** The doorway box MTR mapped this door part to, or null when unavailable (built-in curve). */
+    public static Box doorwayOf(Object partDetails) {
+        if (partDetails == null) return null;
+        resolvePartDetailsFields(partDetails);
+        final Field field = doorwayField;
+        if (field == null) return null;
+        try {
+            return (Box) field.get(partDetails);
+        } catch (Throwable t) {
+            return null;
+        }
     }
 
     /* ------------------------------------------------------------------ */
@@ -457,39 +577,95 @@ public final class DoorAnimationHost {
     }
 
     /* ------------------------------------------------------------------ */
-    /* Lifetime                                                            */
+    /* Lifetime / sync                                                     */
     /* ------------------------------------------------------------------ */
 
-    private static String[] doorIdsOf(VehicleExtension vehicle) {
+    private static DoorIdsMemo doorIdsOf(VehicleExtension vehicle) {
         final List<VehicleCar> cars = vehicle.vehicleExtraData.immutableVehicleCars;
         final String hexId = vehicle.getHexId();
         final DoorIdsMemo memo = MEMOS.get(hexId);
         if (memo != null && memo.matches(cars)) {
             memo.lastSeen = System.nanoTime();
-            return memo.doorIds;
+            return memo;
         }
         final String[] carVehicleIds = new String[cars.size()];
         final List<String> ids = new ArrayList<>(2);
+        final VehicleResourceProvider provider = MtrScriptingResourceManager.vehicle;
+        int openMs = 0, closeMs = 0;
+        boolean anyTiming = false;
         for (int i = 0; i < cars.size(); i++) {
             final String vehicleId = carVehicleIds[i] = cars.get(i).getVehicleId();
-            final String doorScriptId = MtrScriptingResourceManager.vehicle.getDoorAnimationScriptEntryId(vehicleId);
-            if (doorScriptId == null || doorScriptId.isEmpty() || ids.contains(doorScriptId)) continue;
-            ids.add(doorScriptId);
+            final String doorScriptId = provider.getDoorAnimationScriptEntryId(vehicleId);
+            if (doorScriptId != null && !doorScriptId.isEmpty() && !ids.contains(doorScriptId)) ids.add(doorScriptId);
+            final int[] timing = provider.getDoorAnimationTime(vehicleId);
+            if (timing != null) {
+                anyTiming = true;
+                openMs = Math.max(openMs, timing[0]);
+                closeMs = Math.max(closeMs, timing[1]);
+            }
         }
         final DoorIdsMemo fresh = new DoorIdsMemo(carVehicleIds, ids.toArray(new String[0]));
+        fresh.openMs = anyTiming ? openMs : DoorAnimationTiming.DEFAULT_MOVE_TIME;
+        fresh.closeMs = anyTiming ? closeMs : DoorAnimationTiming.DEFAULT_MOVE_TIME;
+        fresh.timingsEmpty = !anyTiming;
         MEMOS.put(hexId, fresh);
-        return fresh.doorIds;
+        return fresh;
     }
 
-    /** Per client tick (NativeVehicleDriver.tick): drop states of despawned vehicles. */
+    /** Per client tick (MTRContentScripting.tick): drop states of despawned vehicles. */
     public static void tick() {
         final long now = System.nanoTime();
-        boolean anyDoorScripts = MtrScriptingResourceManager.vehicle.hasDoorAnimationScripts();
+        final VehicleResourceProvider provider = MtrScriptingResourceManager.vehicle;
+        final boolean anyFeature = provider.hasDoorAnimationScripts() || provider.hasDoorAnimationTimes();
         for (Map.Entry<String, VehicleState> entry : STATES.entrySet()) {
-            if (!anyDoorScripts || now - entry.getValue().lastSeen > UNSEEN_FORGET_NANOS) STATES.remove(entry.getKey());
+            final VehicleState state = entry.getValue();
+            if (!anyFeature || now - state.lastSeen > UNSEEN_FORGET_NANOS) STATES.remove(entry.getKey());
         }
         for (Map.Entry<String, DoorIdsMemo> entry : MEMOS.entrySet()) {
             if (now - entry.getValue().lastSeen > UNSEEN_FORGET_NANOS) MEMOS.remove(entry.getKey());
+        }
+    }
+
+    /**
+     * Resource reload (MtrScriptingResourceManager.reload): publish the pack's
+     * {@code door_animation_time} table into the common registry (the client-side
+     * door-value ramp and MTR's own Vehicle cooldown read it) and schedule the
+     * sync packet to the server.
+     */
+    public static void publishTimings() {
+        DoorAnimationTiming.clear();
+        for (Map.Entry<String, int[]> entry : MtrScriptingResourceManager.vehicle.getDoorAnimationTimes().entrySet()) {
+            final int[] timing = entry.getValue();
+            if (timing != null && timing.length >= 2) DoorAnimationTiming.put(entry.getKey(), timing[0], timing[1]);
+        }
+        timingsDirty = true;
+    }
+
+    /**
+     * Client tick: on world change (join / dimension switch) or after a reload,
+     * hand the timing table to the server so departure waits for the doors.
+     * No-op without a world or when the table is empty (the server keeps MTR's
+     * default for every vehicle then).
+     */
+    public static void clientTick() {
+        final ClientWorld world = MinecraftClient.getInstance().getWorldMapped();
+        if (world == null) {
+            lastWorldData = null;
+            return;
+        }
+        final boolean worldChanged = world.data != lastWorldData;
+        if (worldChanged) lastWorldData = world.data;
+        if (!worldChanged && !timingsDirty) return;
+        timingsDirty = false;
+        if (DoorAnimationTiming.isEmpty()) return;
+        try {
+            final Map<String, int[]> entries = new HashMap<>();
+            for (String vehicleId : MtrScriptingResourceManager.vehicle.getDoorAnimationTimes().keySet()) {
+                entries.put(vehicleId, new int[] {DoorAnimationTiming.openTimeOf(vehicleId), DoorAnimationTiming.closeTimeOf(vehicleId)});
+            }
+            com.lx862.jcm.mod.registry.Networking.sendPacketToServer(new DoorAnimationTimingC2SPacket(entries));
+        } catch (Exception e) {
+            MTRScriptingModClient.LOGGER.warn("[MTR Scripting via JCM] Could not send door animation timings to the server: {}", e.getMessage());
         }
     }
 

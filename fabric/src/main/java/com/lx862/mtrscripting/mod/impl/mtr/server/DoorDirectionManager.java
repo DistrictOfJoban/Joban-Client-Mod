@@ -415,6 +415,7 @@ public final class DoorDirectionManager {
             }
             send(minecraftServer, player, new DoorDirectionsS2CPacket(routeId, true, platformIds, left, right));
         } else {
+            if(QUERY_MISS_WARNED.size() >= 4096) QUERY_MISS_WARNED.clear();
             if(QUERY_MISS_WARNED.add(routeId)) {
                 MTRScriptingMod.LOGGER.info("[MTR Scripting via JCM] Door directions: client asked for route {} which has no stored sides yet; a one-route scan was scheduled", routeId);
             }
@@ -468,6 +469,9 @@ public final class DoorDirectionManager {
         int scanCursor;
         final LongOpenHashSet lazyRoutes = new LongOpenHashSet();
         final Long2LongOpenHashMap lastQueryAtMillis = new Long2LongOpenHashMap();
+        /* Bounds for client-driven bookkeeping (see requestLazyScan). */
+        static final int MAX_QUERIED_ROUTES = 4096;
+        static final int MAX_LAZY_ROUTES = 512;
         final LongOpenHashSet changedChunks = new LongOpenHashSet();
         final LongOpenHashSet pendingRescans = new LongOpenHashSet();
 
@@ -593,10 +597,16 @@ public final class DoorDirectionManager {
         /* ---------------------------------------------------------------- */
 
         void requestLazyScan(long routeId, long nowMillis) {
+            /* Yanyang: route ids arrive from clients — a tampered client could
+               otherwise grow the throttle / lazy-scan sets with arbitrary ids
+               (and trigger full railway snapshots for each). Bound both, and
+               never queue more than the simulator could hold. */
+            if(routeId == 0) return;
             final long last = lastQueryAtMillis.get(routeId);
             if(nowMillis - last < QUERY_THROTTLE_MILLIS) return;
+            if(last == 0 && lastQueryAtMillis.size() >= MAX_QUERIED_ROUTES) return;
             lastQueryAtMillis.put(routeId, nowMillis);
-            if(!routes.containsKey(routeId)) lazyRoutes.add(routeId);
+            if(!routes.containsKey(routeId) && lazyRoutes.size() < MAX_LAZY_ROUTES) lazyRoutes.add(routeId);
         }
 
         private void requestIndex(boolean includeFullScan) {

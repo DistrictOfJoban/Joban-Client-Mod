@@ -71,8 +71,14 @@ public abstract class PIDSBlockEntity extends JCMBlockEntityBase {
     }
 
     public void setData(String[] customMessages, LongAVLTreeSet filteredPlatforms, boolean[] rowHidden, boolean hidePlatformNumber, String pidsPresetId) {
-        System.arraycopy(customMessages, 0, this.customMessages, 0, customMessages.length);
-        System.arraycopy(rowHidden, 0, this.rowHidden, 0, rowHidden.length);
+        /* Yanyang: the arrays come from a packet / another block entity whose
+           row count may differ — copy the overlapping prefix only. */
+        if (customMessages != null) {
+            System.arraycopy(customMessages, 0, this.customMessages, 0, Math.min(customMessages.length, this.customMessages.length));
+        }
+        if (rowHidden != null) {
+            System.arraycopy(rowHidden, 0, this.rowHidden, 0, Math.min(rowHidden.length, this.rowHidden.length));
+        }
         this.hidePlatformNumber = hidePlatformNumber;
         this.pidsPresetId = pidsPresetId;
         this.platformIds.clear();

@@ -313,7 +313,11 @@ public:
 
    Called for EVERY leaf of the vehicle right before render(), each frame.
    door.elapsed_millis() is the clock to drive a custom duration with (it
-   restarts whenever door.state() changes); door.signed_z_multiplier() /
+   restarts whenever door.state() changes); door.open_millis() /
+   close_millis() are the durations the pack declared
+   ("door_animation_time") — the server holds the train until the doors
+   have been closed for close_millis() + 1 s, so keep the animation inside
+   them. door.signed_z_multiplier() /
    signed_x_multiplier() carry MTR's sign convention so a plain slide is
    `out.set = true; out.z = door.signed_z_multiplier() * progress;`.
    Leaves left with out.set == false stay at their closed position. */

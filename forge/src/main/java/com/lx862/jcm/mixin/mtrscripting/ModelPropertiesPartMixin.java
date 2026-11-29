@@ -1,5 +1,6 @@
 package com.lx862.jcm.mixin.mtrscripting;
 
+import com.lx862.jcm.mod.data.DoorAnimationTiming;
 import com.lx862.mtrscripting.mod.impl.mtr.vehicle.DoorAnimationHost;
 import com.lx862.mtrscripting.mod.resource.MtrScriptingResourceManager;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
@@ -17,7 +18,9 @@ import org.mtr.mod.resource.*;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Coerce;
+import org.spongepowered.asm.mixin.injection.Constant;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
@@ -57,8 +60,9 @@ public class ModelPropertiesPartMixin extends ModelPropertiesPartSchema {
     /* C++ door_animation, native ABI 17). Every other vehicle keeps the   */
     /* built-in curve: the redirects fall through to the original call.    */
     /* The lambda's PartDetails parameter is package-private in MTR, so it  */
-    /* is captured with @Coerce and read through the PartDetailsAccessor   */
-    /* duck interface. require = 0 keeps a future MTR rename of the lambda  */
+    /* is captured with @Coerce and its doorway box is read reflectively   */
+    /* (cached Fields — no duck mixin, so an MTR update can never fail the  */
+    /* mixin apply). require = 0 keeps a future MTR rename of the lambda   */
     /* from crashing the game: the feature then simply reports "hook not   */
     /* applied" (DoorAnimationHost warns once) instead of taking the       */
     /* client down.                                                         */
@@ -82,15 +86,26 @@ public class ModelPropertiesPartMixin extends ModelPropertiesPartSchema {
         return offset == null ? persistentVehicleData.getInterpolatedDoorValue(type, door, negate, doorWidth, opening) : (float) offset[1];
     }
 
+    /**
+     * MTR scales its per-part door render windows by {@code |doorValue| * 3200}
+     * (elapsed ms of the fixed ramp). With a declared door duration the door
+     * value ramps over that duration instead, so the scale factor must follow
+     * it or the windows would open at the wrong moment.
+     */
+    @ModifyConstant(method = "lambda$renderNormal$25", constant = @Constant(double = 3200.0), require = 0, expect = 0)
+    private double jsblock$doorWindowScale(double original, boolean flashing, VehicleExtension vehicle, ObjectArrayList<ObjectDoubleImmutablePair<Box>> openDoorways, GraphicsHolder graphicsHolder, int light, ObjectIntImmutablePair<QueuedRenderLayer> renderProperties, @Coerce Object partDetails) {
+        if (vehicle == null || doorXMultiplier == 0 && doorZMultiplier == 0 || !DoorAnimationHost.isDriven(vehicle)) {
+            return original;
+        }
+        return vehicle.persistentVehicleData.getAdjustedDoorMultiplier(vehicle.vehicleExtraData) > 0
+                ? DoorAnimationTiming.openTimeOf(vehicle.vehicleExtraData)
+                : DoorAnimationTiming.closeTimeOf(vehicle.vehicleExtraData);
+    }
+
     /** Resolves the leaf MTR is drawing (multipliers + flipped + doorway) and asks the host for its {x, z}. */
     private double[] jsblock$doorOffset(VehicleExtension vehicle, ObjectArrayList<ObjectDoubleImmutablePair<Box>> openDoorways, boolean flipped, Object partDetails) {
-        final Box doorway;
-        try {
-            doorway = ((PartDetailsAccessor) partDetails).jsblock$doorway();
-        } catch (ClassCastException e) {
-            /* Duck interface not applied (should not happen) — built-in curve. */
-            return null;
-        }
+        final Box doorway = DoorAnimationHost.doorwayOf(partDetails);
+        if (doorway == null) return null;
         boolean open = false;
         double blocked = 0;
         for (int i = 0; i < openDoorways.size(); i++) {

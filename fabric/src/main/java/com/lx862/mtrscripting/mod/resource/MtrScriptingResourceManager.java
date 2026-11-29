@@ -52,6 +52,8 @@ public class MtrScriptingResourceManager {
         lift.reset();
         psd.reset();
         blockScripts.reset();
+        /* Yanyang: drop the previous pack's door timings (client ramp + server sync). */
+        com.lx862.jcm.mod.data.DoorAnimationTiming.clear();
         ScriptResourceUtil.resetCache();
         RhinoParsedScript.clearScriptCache();
         ConfigResponderStorage.reset();
@@ -78,6 +80,9 @@ public class MtrScriptingResourceManager {
             /* Yanyang: one-line census of the C++ modules after discovery, so a
                "nothing renders" report can be triaged from the log. */
             com.lx862.jcm.nativeapi.NativeScriptManager.logCensus();
+            /* Publish the pack's door_animation_time table (client ramp +
+               server departure hold) and schedule the sync packet. */
+            com.lx862.mtrscripting.mod.impl.mtr.vehicle.DoorAnimationHost.publishTimings();
         }
 
         if(MinecraftClient.getInstance().getPlayerMapped() != null) {

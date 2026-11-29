@@ -1,5 +1,6 @@
 package com.lx862.mtrscripting.mod.network.packet.data;
 
+import com.lx862.mtrscripting.mod.MTRScriptingMod;
 import com.lx862.mtrscripting.mod.impl.mtr.vehicle.ServerDoorDirections;
 import org.mtr.mapping.registry.PacketHandler;
 import org.mtr.mapping.tool.PacketBufferReceiver;
@@ -18,6 +19,8 @@ import org.mtr.mapping.tool.PacketBufferSender;
  * continuing to fall back to its own in-view world scan.
  */
 public class DoorDirectionsS2CPacket extends PacketHandler {
+    /** Ceiling for the platform count of one route (the largest real routes have a few dozen). */
+    public static final int MAX_PLATFORMS = 4096;
     private final long routeId;
     private final boolean complete;
     private final long[] platformIds;
@@ -27,10 +30,15 @@ public class DoorDirectionsS2CPacket extends PacketHandler {
     public DoorDirectionsS2CPacket(PacketBufferReceiver packetBufferReceiver) {
         this.routeId = packetBufferReceiver.readLong();
         this.complete = packetBufferReceiver.readBoolean();
-        final int size = packetBufferReceiver.readInt();
-        // A negative size is malformed and would otherwise throw
-        // NegativeArraySizeException and disconnect the client.
-        if (size < 0) throw new IllegalArgumentException("Invalid door direction count: " + size);
+        int size = packetBufferReceiver.readInt();
+        // Yanyang: the count is server-controlled but still untrusted input —
+        // a bogus huge value used to allocate three arrays of that size
+        // (OutOfMemoryError on the network thread). Treat anything implausible
+        // as "no data" instead of throwing (which disconnected the client).
+        if (size < 0 || size > MAX_PLATFORMS) {
+            MTRScriptingMod.LOGGER.warn("[MTR Scripting via JCM] Ignoring a door direction packet with an invalid platform count: {}", size);
+            size = 0;
+        }
         this.platformIds = new long[size];
         this.left = new boolean[size];
         this.right = new boolean[size];

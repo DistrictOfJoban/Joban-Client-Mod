@@ -15,7 +15,13 @@ public class PIDSGUIPacket extends PacketHandler {
 
     public PIDSGUIPacket(PacketBufferReceiver packetBufferReceiver) {
         this.blockPos = BlockPos.fromLong(packetBufferReceiver.readLong());
+        /* Yanyang: rows is untrusted (S2C) — cap it before allocating and
+           before the screen builds one widget per row. */
         int rows = packetBufferReceiver.readInt();
+        if (rows < 0 || rows > com.lx862.jcm.mod.network.block.PIDSUpdatePacket.PIDS_MAX_ROWS) {
+            com.lx862.jcm.mod.util.JCMLogger.warn("Ignoring PIDS GUI packet with an invalid row count: {}", rows);
+            rows = 0;
+        }
         this.customMessages = new String[rows];
         this.rowHidden = new boolean[rows];
         JCMPacketHandlerHelper.readArray(packetBufferReceiver, i -> this.customMessages[i] = packetBufferReceiver.readString());

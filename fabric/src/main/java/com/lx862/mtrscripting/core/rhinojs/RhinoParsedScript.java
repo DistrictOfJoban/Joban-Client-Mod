@@ -30,6 +30,11 @@ public class RhinoParsedScript extends ParsedScript {
     /* Yanyang: getDoorAnimation(ctx, state, vehicle, door) — the synchronous
        per-leaf door hook driven by door_animation_type (see invokeDoorAnimation). */
     private final List<Function> doorAnimationFunctions;
+    /* Yanyang: the synchronous door hook has its OWN fail cooldown so a
+       throwing getDoorAnimation never silences the same script's render()
+       (and vice versa); both are written from the render thread / executor. */
+    private volatile long doorLastFailedTime = -1;
+    private static final long DOOR_RESET_TIME = 4000;
 
     private static final Map<String, Script> compiledScriptCache = new HashMap<>();
 
@@ -251,8 +256,10 @@ public class RhinoParsedScript extends ParsedScript {
     @Override
     public Object invokeDoorAnimation(ScriptInstance<?> instance, Object door) {
         if (doorAnimationFunctions.isEmpty() || instance == null || door == null) return null;
-        if (instance.isDisposing() || duringFailCooldown()) return null;
-        return invokeSync(instance, doorAnimationFunctions, door);
+        if (instance.isDisposing()) return null;
+        final long failed = doorLastFailedTime;
+        if (failed != -1 && System.currentTimeMillis() - failed <= DOOR_RESET_TIME) return null;
+        return invokeSync(instance, doorAnimationFunctions, door, true);
     }
 
     /**
@@ -263,6 +270,10 @@ public class RhinoParsedScript extends ParsedScript {
      * spamming the log every frame).
      */
     private Object invokeSync(ScriptInstance<?> scriptInstance, List<Function> functions, Object extraArgument) {
+        return invokeSync(scriptInstance, functions, extraArgument, false);
+    }
+
+    private Object invokeSync(ScriptInstance<?> scriptInstance, List<Function> functions, Object extraArgument, boolean doorHook) {
         Context cx = null;
         boolean succeeded = false;
         Object result = null;
@@ -309,7 +320,10 @@ public class RhinoParsedScript extends ParsedScript {
             scriptInstance.getContextObject().resetForNextRun();
         } finally {
             try {
-                if (!succeeded) lastFailedTime = System.currentTimeMillis();
+                if (!succeeded) {
+                    if (doorHook) doorLastFailedTime = System.currentTimeMillis();
+                    else lastFailedTime = System.currentTimeMillis();
+                }
                 scriptInstance.endTrackExecuteTime();
             } finally {
                 if (cx != null) Context.exit();

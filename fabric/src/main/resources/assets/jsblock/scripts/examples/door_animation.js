@@ -6,7 +6,8 @@
  *
  *   "vehicles": [{
  *       "id": "demo:kcx_cab_1", "name": "KCX Cab", "color": "#AAAAAA",
- *       "door_animation_type": "demo:kcx_doors"
+ *       "door_animation_type": "demo:kcx_doors",
+ *       "door_animation_time": { "open": 2000, "close": 1400 }
  *   }],
  *   "vehicleScripts": [{
  *       "id": "demo:kcx_doors",
@@ -16,12 +17,14 @@
  * From then on every door leaf of that vehicle is positioned by getDoorAnimation()
  * instead of the part's built-in doorAnimationType (STANDARD / CONSTANT / PLUG_* ...),
  * so the open/close timing is yours. C++ twin: VehicleScript::door_animation().
+ *
+ * "door_animation_time" (ms) tells MTR itself how long the doors take: the client
+ * ramps MTR's door value over exactly that long (door sounds, PSD doors and
+ * door.value agree with the animation) and the SERVER — with JCM installed, the
+ * client hands it the table on join — holds the train until the doors are fully
+ * closed plus MTR's 1 s safety delay, instead of leaving 3.2 s after the close
+ * command. The same numbers reach the script as door.openDurationMs / closeDurationMs.
  */
-
-/* Custom durations in milliseconds — NOT MTR's fixed 3.2 s ramp. */
-const OPEN_MS = 2000;
-const CLOSE_MS = 1400;
-
 /* Per vehicle-instance state (separate from the scriptId instance's state). */
 function create(ctx, state, vehicle) {
     state.cycles = 0;
@@ -42,6 +45,7 @@ function create(ctx, state, vehicle) {
  *   door.value                                   MTR's own 0..1 progress
  *   door.state / door.stateCode                  "closed" | "opening" | "open" | "closing"
  *   door.elapsedMs                               ms since the current state began  <-- drive timing with this
+ *   door.openDurationMs / door.closeDurationMs   the declared door_animation_time (default 3200) — same numbers MTR plans with
  *   door.deltaMs                                 ms since the previous frame
  * @return {x, z} model-space offsets in pixels added to the closed position
  *         (also accepted: [x, z], a bare number = Z slide, or nothing = closed).
@@ -56,13 +60,13 @@ function getDoorAnimation(ctx, state, vehicle, door) {
     let progress = 0; // 0 = closed, 1 = fully open
     switch (door.state) {
         case "opening":
-            progress = easeOutCubic(door.elapsedMs / OPEN_MS);
+            progress = easeOutCubic(door.elapsedMs / door.openDurationMs);
             break;
         case "open":
             progress = 1;
             break;
         case "closing": {
-            const t = door.elapsedMs / CLOSE_MS;
+            const t = door.elapsedMs / door.closeDurationMs;
             progress = 1 - easeInOut(t);
             // Slight bounce at the very end of the closing travel.
             if (t > 0.85 && t < 1) progress = -0.04 * Math.sin((t - 0.85) / 0.15 * Math.PI);

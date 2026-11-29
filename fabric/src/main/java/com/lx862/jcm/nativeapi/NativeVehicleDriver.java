@@ -631,7 +631,8 @@ public final class NativeVehicleDriver {
                     final int car = records.get(pos + 8) & 0xFF;
                     final int modelHandle = records.getInt(pos + 12);
                     final int bogie=records.get(pos+9)&255;
-                    final ScriptRenderManager manager = bogie==255 ? managers.get(car) : context.getCarBogieRenderManager(car,bogie);
+                    /* A frame whose module lost its context (instance retired mid-frame) must not NPE the replay loop. */
+                    final ScriptRenderManager manager = bogie==255 ? managers.get(car) : context == null ? null : context.getCarBogieRenderManager(car,bogie);
                     if (manager != null && NativeHost.get().model(modelHandle) != null) {
                         NativeModelDrawCall call = NativeModelDrawCall.create(modelHandle);
                         call.pose(frame.matrixArena, records.getInt(pos+16), records.getInt(pos+20));
@@ -653,6 +654,7 @@ public final class NativeVehicleDriver {
                        the old path allocated a fresh byte[] + String + parsed
                        Identifier per sound record per car per frame. */
                     org.mtr.mapping.holder.Identifier sound=NativeStringCache.identifier(frame.stringArena,offset,length);
+                    if(context == null) break;
                     if(kind==5) { if(riding) context.playAnnSound(sound,records.getFloat(pos+24),records.getFloat(pos+28)); }
                     else context.playCarSound(sound,records.get(pos+8)&255,records.getFloat(pos+12),records.getFloat(pos+16),records.getFloat(pos+20),records.getFloat(pos+24),records.getFloat(pos+28));
                     any=true;

@@ -50,15 +50,19 @@ public class VehicleWrapper {
      * scale anyway. Same access pattern and limits as the limited-stops
      * cache in {@link StopsData#LIMITED_CACHE}.
      */
-    private static final Map<Long, CachedDoorDirection> DOOR_DIRECTION_CACHE = new HashMap<>();
+    /* Yanyang: read from JS executor threads (vehicle.getDirectionOfDoorOpening())
+       and written from the render thread (native snapshot / door host) — a
+       plain HashMap could corrupt or return null hits mid-rehash. */
+    private static final Map<Long, CachedDoorDirection> DOOR_DIRECTION_CACHE = new java.util.concurrent.ConcurrentHashMap<>();
     private static final long DOOR_DIRECTION_TTL_NANOS = 250_000_000L;
     private static final int DOOR_DIRECTION_CACHE_MAX = 256;
 
     private static final class CachedDoorDirection {
-        long keyKind;      /* 0 = dwelling at platform, 1 = predicting platform keyId */
-        long keyId;        /* platform id while predicting, else 0 */
-        long builtAtNanos;
-        String value = DOOR_DIRECTION_NOT;
+        /* Volatile: written on one thread (executor / render) and read on another. */
+        volatile long keyKind;      /* 0 = dwelling at platform, 1 = predicting platform keyId */
+        volatile long keyId;        /* platform id while predicting, else 0 */
+        volatile long builtAtNanos;
+        volatile String value = DOOR_DIRECTION_NOT;
     }
 
     protected final VehicleExtension vehicleExtension;
@@ -243,7 +247,7 @@ public class VehicleWrapper {
          * rebuild is bounded to once per second per vehicle, and to
          * immediately when the route signature or dataset revision changes.
          */
-        private static final Map<Long, Limited> LIMITED_CACHE = new HashMap<>();
+        private static final Map<Long, Limited> LIMITED_CACHE = new java.util.concurrent.ConcurrentHashMap<>();
         private static final long LIMITED_TTL_NANOS = 1_000_000_000L;
         private static final int LIMITED_MAX = 256;
 

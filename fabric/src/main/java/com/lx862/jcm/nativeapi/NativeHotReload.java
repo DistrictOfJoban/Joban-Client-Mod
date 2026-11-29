@@ -57,8 +57,11 @@ public final class NativeHotReload {
         final Path gameDir = MinecraftClient.getInstance().getRunDirectoryMapped().toPath();
         final Thread thread = new Thread(() -> watch(gameDir), "jcm-native-hot-reload");
         thread.setDaemon(true);
-        thread.start();
+        /* Yanyang: publish the reference BEFORE start() — watch() loops while
+           `worker == currentThread()`, so the old order could make the fresh
+           thread exit at once on a fast start. */
         worker = thread;
+        thread.start();
         JCMLogger.info("[C++] Hot-reload watcher armed ({}resourcepacks)", gameDir);
     }
 
@@ -108,8 +111,12 @@ public final class NativeHotReload {
 
     private static void triggerReload() {
         /* Only reload when there is something to reload. */
+        /* Yanyang: this runs on the watcher thread — never copy the script
+           instance map from here (the render / tick threads mutate it). The
+           cheap atomic emptiness probe is enough; the final decision happens
+           on the client thread. */
         final boolean hasJs = !com.lx862.mtrscripting.mod.impl.mtr.MTRContentScripting.getScriptManager()
-                .getInstanceManager().getInstances().isEmpty();
+                .getInstanceManager().isEmpty();
         if (NativeScriptManager.getModules().isEmpty() && !hasJs) {
             return;
         }

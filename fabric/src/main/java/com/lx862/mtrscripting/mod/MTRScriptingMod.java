@@ -4,6 +4,7 @@ import com.lx862.jcm.mod.JCM;
 import com.lx862.jcm.mod.registry.Networking;
 import com.lx862.mtrscripting.core.api.MTRScriptingAPI;
 import com.lx862.mtrscripting.mod.network.packet.EyecandyCustomConfigUpdateC2SPacket;
+import com.lx862.mtrscripting.mod.network.packet.data.DoorAnimationTimingC2SPacket;
 import com.lx862.mtrscripting.mod.network.packet.data.DoorDirectionsS2CPacket;
 import com.lx862.mtrscripting.mod.network.packet.data.MTRDataS2CPacket;
 import com.lx862.mtrscripting.mod.network.packet.data.RequestDoorDirectionsC2SPacket;
@@ -40,5 +41,6 @@ public class MTRScriptingMod {
         Networking.registerPacket(RequestPSDScriptsC2SPacket.class, RequestPSDScriptsC2SPacket::new);
         Networking.registerPacket(PSDScriptsS2CPacket.class, PSDScriptsS2CPacket::new);
         Networking.registerPacket(PSDScriptBindC2SPacket.class, PSDScriptBindC2SPacket::new);
+        Networking.registerPacket(DoorAnimationTimingC2SPacket.class, DoorAnimationTimingC2SPacket::new);
     }
 }

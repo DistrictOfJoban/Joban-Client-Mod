@@ -19,7 +19,10 @@ import java.util.stream.Collectors;
  */
 public class VehicleDataCache {
     public static final MTRDatasetHolder mtrData = new MTRDatasetHolder();
-    private static final Map<Long, SimplifiedStopsData> vehicleStopsCache = new HashMap<>();
+    /* Yanyang: written on the render thread (request markers), the packet
+       thread (answers) and the main thread (vehicle dispose) — synchronized
+       views, because the maps legitimately hold null markers. */
+    private static final Map<Long, SimplifiedStopsData> vehicleStopsCache = java.util.Collections.synchronizedMap(new HashMap<>());
 
     /* Data transfer counter to diagnose network usage in Debug Overlay */
     public static long stopsDataByteCounter;
@@ -36,7 +39,7 @@ public class VehicleDataCache {
      * built object graph until either the synced stops payload or the dataset
      * revision changes, then rebuilds once.
      */
-    private static final Map<Long, BuiltStops> builtStopsCache = new HashMap<>();
+    private static final Map<Long, BuiltStops> builtStopsCache = java.util.Collections.synchronizedMap(new HashMap<>());
 
     private static final class BuiltStops {
         VehicleWrapper.StopsData data;

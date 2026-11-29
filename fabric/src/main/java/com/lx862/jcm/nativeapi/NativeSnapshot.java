@@ -213,11 +213,15 @@ public final class NativeSnapshot {
     /* ABI 17: JcmDoorLeafTable + JcmDoorLeaf[] (mtr_native.h)             */
     /*                                                                     */
     /* Layout, written at the current position (header end, 192):          */
-    /*   JcmDoorLeafTable (48 bytes): magic, abi, count, capacity,         */
-    /*     door_state, pad, door_value, elapsed_millis, frame_delta_millis */
+    /*   JcmDoorLeafTable (64 bytes): magic, abi, count, capacity,         */
+    /*     door_state, pad, door_value, elapsed_millis, frame_delta_millis, */
+    /*     open_millis, close_millis                                         */
     /*   JcmDoorLeaf[count] (40 bytes each): x_multiplier, z_multiplier,   */
     /*     blocked, flipped, open, pad[2], doorway_min[3], doorway_max[3]  */
     /* ------------------------------------------------------------------ */
+
+    /* Render-thread scratch (writeDoorTable runs on the render thread only). */
+    private static float[] doorTableScratch;
 
     private static void writeDoorTable(ByteBuffer out, VehicleWrapper v, NativeScriptManager.VehicleDoorTable table) {
         final int base = out.position();
@@ -237,8 +241,14 @@ public final class NativeSnapshot {
         out.putDouble(base + 24, v.getDoorValue());
         out.putDouble(base + 32, table == null ? 0 : table.elapsedMillis);
         out.putDouble(base + 40, table == null ? 0 : table.frameDeltaMillis);
+        out.putDouble(base + 48, table == null ? NativeScriptManager.DOOR_DEFAULT_MOVE_TIME : table.openMillis);
+        out.putDouble(base + 56, table == null ? NativeScriptManager.DOOR_DEFAULT_MOVE_TIME : table.closeMillis);
         if (count > 0 && leaves != null && leaves.length >= count * stride) {
-            final float[] scratch = new float[stride];
+            float[] scratch = doorTableScratch;
+            if (scratch == null || scratch.length < stride) {
+                scratch = new float[stride];
+                doorTableScratch = scratch;
+            }
             for (int i = 0; i < count; i++) {
                 final int src = i * stride;
                 final int dst = base + NativeScriptManager.DOOR_TABLE_SIZE + i * NativeScriptManager.DOOR_LEAF_SIZE;

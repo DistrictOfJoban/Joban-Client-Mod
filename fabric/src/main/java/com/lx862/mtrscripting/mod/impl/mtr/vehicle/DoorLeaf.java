@@ -1,5 +1,6 @@
 package com.lx862.mtrscripting.mod.impl.mtr.vehicle;
 
+import com.lx862.jcm.mod.data.DoorAnimationTiming;
 import com.lx862.mtrscripting.core.annotation.ApiInternal;
 import org.mtr.mapping.holder.Box;
 
@@ -41,6 +42,8 @@ public final class DoorLeaf {
     private double deltaMs;
     private double doorwayMinX, doorwayMinY, doorwayMinZ;
     private double doorwayMaxX, doorwayMaxY, doorwayMaxZ;
+    private double openDurationMs = DoorAnimationTiming.DEFAULT_MOVE_TIME;
+    private double closeDurationMs = DoorAnimationTiming.DEFAULT_MOVE_TIME;
 
     @ApiInternal
     public DoorLeaf() {
@@ -48,7 +51,10 @@ public final class DoorLeaf {
 
     @ApiInternal
     public void set(double xMultiplier, double zMultiplier, boolean flipped, boolean open, double blocked,
-                    double value, int stateCode, double elapsedMs, double deltaMs, Box doorway) {
+                    double value, int stateCode, double elapsedMs, double deltaMs, Box doorway,
+                    double openDurationMs, double closeDurationMs) {
+        this.openDurationMs = openDurationMs;
+        this.closeDurationMs = closeDurationMs;
         this.xMultiplier = xMultiplier;
         this.zMultiplier = zMultiplier;
         this.flipped = flipped;
@@ -191,5 +197,21 @@ public final class DoorLeaf {
     /** Milliseconds since the previous frame of this vehicle. */
     public double getDeltaMs() {
         return deltaMs;
+    }
+
+    /**
+     * The opening duration declared for this vehicle ({@code door_animation_time.open},
+     * default 3200 ms = MTR's rate). This is the single source of truth the
+     * client door-value ramp AND the server's departure hold use — drive the
+     * opening progress with {@code elapsedMs / openDurationMs} so the visual
+     * animation and the timing MTR plans with are the same number.
+     */
+    public double getOpenDurationMs() {
+        return openDurationMs;
+    }
+
+    /** The closing duration declared for this vehicle ({@code door_animation_time.close}); the train departs {@code closeDurationMs} + 1000 ms after the close command. */
+    public double getCloseDurationMs() {
+        return closeDurationMs;
     }
 }

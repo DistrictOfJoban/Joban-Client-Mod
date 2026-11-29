@@ -3,7 +3,9 @@
  *  Declared like any vehicle script and referenced from the vehicle entry
  *  through "door_animation_type" instead of scriptId:
  *
- *    "vehicles": [{ "id": "demo:kcx_cab", ..., "door_animation_type": "demo:kcx_doors" }],
+ *    "vehicles": [{ "id": "demo:kcx_cab", ...,
+ *                  "door_animation_type": "demo:kcx_doors",
+ *                  "door_animation_time": { "open": 2000, "close": 1400 } }],
  *    "vehicleScripts": [{
  *        "id": "demo:kcx_doors",
  *        "scriptLocations": ["demo:natives/kcx_doors"]
@@ -14,6 +16,11 @@
  *  timing is therefore ours: 2.0 s to open with an ease-out, 1.4 s to close
  *  with a slight bounce, plus a plug-then-slide choreography for parts that
  *  carry a doorXMultiplier. JS twin: getDoorAnimation(ctx, state, vehicle, door).
+ *
+ *  "door_animation_time" is what MTR itself plans with: the client ramps the
+ *  door value over that long and the server holds the train until the doors
+ *  are fully closed (+ 1 s). The same numbers arrive as door.open_millis() /
+ *  close_millis() — drive the motion with them, not with door_value().
  */
 #include <mtr/script.hpp>
 #include <algorithm>
@@ -62,10 +69,11 @@ struct KcxDoors : mtr::VehicleScript<KcxDoorState> {
             state.lastState = door.state();
         }
 
-        /* Custom durations — NOT MTR's fixed 3.2 s ramp. elapsed_millis()
-           restarts whenever state() changes, so this is stable even when
-           the doors reverse mid-way. */
-        const double openMs = 2000.0, closeMs = 1400.0;
+        /* The declared durations (door_animation_time) — MTR ramps its door
+           value over exactly these and the server holds the train for
+           close_millis() + 1 s. elapsed_millis() restarts whenever state()
+           changes, so this is stable even when the doors reverse mid-way. */
+        const double openMs = door.open_millis(), closeMs = door.close_millis();
         double progress;   /* 0 = closed, 1 = fully open */
         switch (door.state()) {
             case mtr::DoorState::OPENING:

@@ -52,6 +52,11 @@ public class VehicleScriptInstance extends ScriptInstance<VehicleWrapper> implem
 
     @Override
     public int getSortScore() {
+        /* Yanyang: the door-animation instances only get a wrapper once a
+           doorway is open — the debug overlay may sort them before that. */
+        if(getWrapperObject() == null) {
+            return Integer.MAX_VALUE;
+        }
         if(VehicleRidingMovement.isRiding(getWrapperObject().getId())) {
             return Integer.MIN_VALUE;
         }

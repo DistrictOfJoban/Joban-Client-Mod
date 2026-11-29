@@ -47,14 +47,16 @@ public class RenderVehiclesMixin {
                never build a VehicleScriptInstance — drive them first so their
                per-car draw calls are captured before MTR starts queueing cars.
                Idle for every vehicle whose script id has no native modules. */
-            NativeVehicleDriver.render(vehicle);
-
             /* Yanyang: script-driven door animation (door_animation_type) —
-               per-vehicle bookkeeping BEFORE MTR draws a single part: door
-               phase clock, per-frame caches, JS door instance create(), and
-               the leaf table NativeVehicleDriver marshals into the ABI 17
-               snapshot. No-op for trains without a door script. */
+               per-vehicle bookkeeping FIRST, before anything else touches the
+               vehicle: door phase clock, per-frame caches (native answers
+               are zeroed here!), JS door instance create(), and the leaf
+               table NativeVehicleDriver marshals into the ABI 17 snapshot.
+               Running this AFTER the native render would wipe the module's
+               door offsets every frame. No-op for trains without a door script. */
             com.lx862.mtrscripting.mod.impl.mtr.vehicle.DoorAnimationHost.prepare(vehicle);
+
+            NativeVehicleDriver.render(vehicle);
 
             ObjectImmutableList<VehicleCar> cars = vehicle.vehicleExtraData.immutableVehicleCars;
 

@@ -13,6 +13,8 @@ import org.mtr.mapping.tool.PacketBufferReceiver;
 import org.mtr.mapping.tool.PacketBufferSender;
 
 public class PIDSUpdatePacket extends PacketHandler {
+    /** Generous ceiling for a PIDS custom-message table (the largest PIDS block has a few dozen rows). */
+    public static final int PIDS_MAX_ROWS = 64;
     protected final BlockPos blockPos;
     protected final LongAVLTreeSet filteredPlatforms;
     protected final String[] customMessages;
@@ -22,7 +24,13 @@ public class PIDSUpdatePacket extends PacketHandler {
 
     public PIDSUpdatePacket(PacketBufferReceiver packetBufferReceiver) {
         this.blockPos = BlockPos.fromLong(packetBufferReceiver.readLong());
+        /* Yanyang: rows is untrusted (C2S) — a bogus count used to allocate
+           two arrays of that size before anything else ran. */
         int rows = packetBufferReceiver.readInt();
+        if (rows < 0 || rows > PIDS_MAX_ROWS) {
+            JCMLogger.warn("Ignoring PIDS update packet with an invalid row count: {}", rows);
+            rows = 0;
+        }
         this.customMessages = new String[rows];
         this.rowHidden = new boolean[rows];
         this.filteredPlatforms = new LongAVLTreeSet();

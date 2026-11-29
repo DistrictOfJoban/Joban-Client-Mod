@@ -34,10 +34,10 @@ public final class ServerDoorDirections {
     private static final long MISSING_PLATFORM_RETRY_MILLIS = 30_000;
     private static final long COMPLETE_REFRESH_MILLIS = 60_000;
 
-    /* All accessed from the main client thread only (packet handlers and
-       vehicle rendering both run there), same as VehicleDataCache. */
-    private static final Map<Long, Answer> ANSWERS = new HashMap<>();
-    private static final Map<Long, Long> LAST_REQUEST_AT = new HashMap<>();
+    /* Yanyang: read from JS executor threads (scripts) and the render thread,
+       written from the main thread (packet answers) — concurrent maps. */
+    private static final Map<Long, Answer> ANSWERS = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final Map<Long, Long> LAST_REQUEST_AT = new java.util.concurrent.ConcurrentHashMap<>();
 
     private ServerDoorDirections() {
     }

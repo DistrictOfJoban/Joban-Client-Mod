@@ -8,6 +8,7 @@
     "mtrscripting.BlockPSDAPGBaseAccessor",
     "mtrscripting.InitAccessorMixin",
     "mtrscripting.MainAccessorMixin",
+    "mtrscripting.VehicleDoorTimingMixin",
     "mtrscripting.SidingAccessorMixin"
   ],
   "client": [
@@ -21,7 +22,7 @@
     "mtrscripting.MainRendererMixin",
     "mtrscripting.MainRendererPSDMixin",
     "mtrscripting.ModelPropertiesPartMixin",
-    "mtrscripting.PartDetailsAccessor",
+    "mtrscripting.PersistentVehicleDataMixin",
     "mtrscripting.NativeImageAccessor",
     "mtrscripting.ObjModelAccessor",
     "mtrscripting.OptimizedModelAccessor",

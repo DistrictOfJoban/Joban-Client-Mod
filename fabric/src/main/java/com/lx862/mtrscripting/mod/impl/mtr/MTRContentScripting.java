@@ -83,6 +83,8 @@ public class MTRContentScripting {
         com.lx862.jcm.nativeapi.NativeContentDriver.tick();
         com.lx862.jcm.nativeapi.NativeVehicleDriver.tick();
         int clearedInstance = scriptManager.getInstanceManager().tick();
+        /* Yanyang: door timings → server on world change / reload. */
+        com.lx862.mtrscripting.mod.impl.mtr.vehicle.DoorAnimationHost.clientTick();
         if(clearedInstance > 0 && JCMClientConfig.INSTANCE.debugMode.value()) {
             MTRScriptingModClient.LOGGER.info("[MTR Scripting via JCM] Removed {} dead MTR script instance", clearedInstance);
         }

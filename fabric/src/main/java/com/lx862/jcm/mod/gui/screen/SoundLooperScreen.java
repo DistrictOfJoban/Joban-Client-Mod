@@ -97,11 +97,13 @@ public class SoundLooperScreen extends BlockConfigListScreen {
     }
 
     private void setSoundCategory(int category) {
-        if(category >= SoundLooperBlockEntity.SOURCE_LIST.length) {
+        /* Yanyang: the category comes from the server (S2C packet) — clamp
+           negatives too and index with the clamped value, never the raw one. */
+        if(category < 0 || category >= SoundLooperBlockEntity.SOURCE_LIST.length) {
             this.soundCategory = 0;
         } else {
             this.soundCategory = category;
         }
-        this.soundCategoryButton.setMessage2(Text.cast(TextUtil.literal(SoundLooperBlockEntity.SOURCE_LIST[category].getName())));
+        this.soundCategoryButton.setMessage2(Text.cast(TextUtil.literal(SoundLooperBlockEntity.SOURCE_LIST[this.soundCategory].getName())));
     }
 }

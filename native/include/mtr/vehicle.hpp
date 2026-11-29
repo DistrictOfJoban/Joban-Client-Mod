@@ -556,8 +556,15 @@ public:
 
     /* ---- timing ---- */
 
-    /* MTR's own 0..1 door progress (ramped at MTR's fixed rate). */
+    /* MTR's own 0..1 door progress (ramped over open_millis() / close_millis()). */
     double door_value() const { return table_->door_value; }
+    /* The vehicle's declared opening / closing durations ("door_animation_time",
+       default 3200 ms = MTR's rate). The client door-value ramp and the
+       server's departure hold use these same numbers, so drive the motion with
+       elapsed_millis() / open_millis() and the visual animation, MTR's own
+       door bookkeeping and the train's departure all agree. */
+    double open_millis() const { return table_->open_millis; }
+    double close_millis() const { return table_->close_millis; }
     /* "closed" / "opening" / "open" / "closing". */
     StrView getState() const {
         switch (table_->door_state) {

@@ -22,6 +22,12 @@ public class VehicleResourceProvider implements ScriptResourceProvider {
        built-in STANDARD / CONSTANT / PLUG_* curves for every door part of
        that vehicle. Same script registry and reading logic as scriptId. */
     private final Map<String, String> doorAnimationScriptIds = new HashMap<>();
+    /* Yanyang: per-vehicle door timings in ms ({open, close}) — "door_animation_time".
+       They drive the client door-value ramp AND the server's departure hold
+       (see DoorAnimationTiming), so a custom closing animation finishes before
+       the train leaves. Independent of door_animation_type: a pack may just want
+       slower or faster built-in doors. */
+    private final Map<String, int[]> doorAnimationTimes = new HashMap<>();
     private final List<String> vehiclesWithDisplayCubeHidden = new ObjectArrayList<>();
 
     @Override
@@ -77,6 +83,16 @@ public class VehicleResourceProvider implements ScriptResourceProvider {
                             doorAnimationScriptIds.putIfAbsent(baseId + "_cab_3", doorScriptId);
                             doorAnimationScriptIds.putIfAbsent(baseId + "_trailer", doorScriptId);
                         }
+
+                        if(vehicleResource.has("door_animation_time")) {
+                            final int[] timing = parseDoorAnimationTime(baseId, vehicleResource.get("door_animation_time"));
+                            if (timing != null) {
+                                doorAnimationTimes.putIfAbsent(baseId + "_cab_1", timing);
+                                doorAnimationTimes.putIfAbsent(baseId + "_cab_2", timing);
+                                doorAnimationTimes.putIfAbsent(baseId + "_cab_3", timing);
+                                doorAnimationTimes.putIfAbsent(baseId + "_trailer", timing);
+                            }
+                        }
                     } catch (Exception e) {
                         ScriptResourceProvider.logError("parsing legacy vehicle script '" + baseId + "' in mtr_custom_resources.json", e);
                     }
@@ -107,6 +123,16 @@ public class VehicleResourceProvider implements ScriptResourceProvider {
                             String doorScriptId = vehicleObject.get("door_animation_type").getAsString();
                             if(doorScriptId != null && !doorScriptId.isEmpty()) {
                                 doorAnimationScriptIds.put(baseId, doorScriptId);
+                            }
+                        }
+
+                        /* Yanyang: open / close durations in ms — either one number
+                           for both or {"open": ms, "close": ms}. Clamped to
+                           [DoorAnimationTiming.MIN_MOVE_TIME, MAX_MOVE_TIME]. */
+                        if(vehicleObject.has("door_animation_time")) {
+                            final int[] timing = parseDoorAnimationTime(baseId, vehicleObject.get("door_animation_time"));
+                            if (timing != null) {
+                                doorAnimationTimes.put(baseId, timing);
                             }
                         }
                     } catch (Exception e) {
@@ -213,8 +239,41 @@ public class VehicleResourceProvider implements ScriptResourceProvider {
         vehicleScripts.clear();
         vehicleScriptIds.clear();
         doorAnimationScriptIds.clear();
+        doorAnimationTimes.clear();
         vehiclesWithDisplayCubeHidden.clear();
         VehicleDataCache.clearData();
+    }
+
+    /**
+     * "door_animation_time": 2000  or  {"open": 2000, "close": 1400}  → {open, close} (clamped).
+     * Null (with a log line) when the value is not a number / object.
+     */
+    private static int[] parseDoorAnimationTime(String vehicleId, JsonElement element) {
+        int open, close;
+        if (element.isJsonPrimitive() && element.getAsJsonPrimitive().isNumber()) {
+            open = close = element.getAsInt();
+        } else if (element.isJsonObject()) {
+            final JsonObject object = element.getAsJsonObject();
+            final JsonElement openElement = object.has("open") ? object.get("open") : null;
+            final JsonElement closeElement = object.has("close") ? object.get("close") : null;
+            if ((openElement == null || !openElement.getAsJsonPrimitive().isNumber()) && (closeElement == null || !closeElement.getAsJsonPrimitive().isNumber())) {
+                MTRScriptingModClient.LOGGER.warn("[MTR Scripting via JCM] Vehicle {}: "door_animation_time" must be a number or an object with numeric "open" / "close" — ignoring it.", vehicleId);
+                return null;
+            }
+            final int fallback = com.lx862.jcm.mod.data.DoorAnimationTiming.DEFAULT_MOVE_TIME;
+            open = openElement != null && openElement.getAsJsonPrimitive().isNumber() ? openElement.getAsInt() : fallback;
+            close = closeElement != null && closeElement.getAsJsonPrimitive().isNumber() ? closeElement.getAsInt() : fallback;
+        } else {
+            MTRScriptingModClient.LOGGER.warn("[MTR Scripting via JCM] Vehicle {}: "door_animation_time" must be a number or an object with numeric "open" / "close" — ignoring it.", vehicleId);
+            return null;
+        }
+        final int clampedOpen = com.lx862.jcm.mod.data.DoorAnimationTiming.clamp(open);
+        final int clampedClose = com.lx862.jcm.mod.data.DoorAnimationTiming.clamp(close);
+        if (clampedOpen != open || clampedClose != close) {
+            MTRScriptingModClient.LOGGER.warn("[MTR Scripting via JCM] Vehicle {}: "door_animation_time" {} / {} ms is outside [{}, {}] — clamped to {} / {} ms.", vehicleId, open, close,
+                    com.lx862.jcm.mod.data.DoorAnimationTiming.MIN_MOVE_TIME, com.lx862.jcm.mod.data.DoorAnimationTiming.MAX_MOVE_TIME, clampedOpen, clampedClose);
+        }
+        return new int[] {clampedOpen, clampedClose};
     }
 
     public VehicleResourceProvider.VehicleScriptConfiguration getVehicleScript(String scriptEntryId) {
@@ -235,6 +294,20 @@ public class VehicleResourceProvider implements ScriptResourceProvider {
 
     public boolean hasDoorAnimationScripts() {
         return !doorAnimationScriptIds.isEmpty();
+    }
+
+    public boolean hasDoorAnimationTimes() {
+        return !doorAnimationTimes.isEmpty();
+    }
+
+    /** {open, close} door durations in ms declared for this vehicle id, or null when it keeps MTR's 3200 ms. */
+    public int[] getDoorAnimationTime(String vehicleId) {
+        return doorAnimationTimes.get(vehicleId);
+    }
+
+    /** Vehicle id → {open, close} — the complete "door_animation_time" table (for the timing registry / server sync). */
+    public Map<String, int[]> getDoorAnimationTimes() {
+        return doorAnimationTimes;
     }
 
     public boolean shouldHideDisplayParts(String vehicleId) {

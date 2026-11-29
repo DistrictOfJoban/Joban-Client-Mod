@@ -109,7 +109,10 @@ public class SoundLooperBlockEntity extends JCMBlockEntityBase {
     }
 
     public int getSoundCategory() {
-        if (soundCategory > SoundLooperBlockEntity.SOURCE_LIST.length) {
+        /* Yanyang: the value arrives from NBT and from C2S packets — a raw
+           index outside SOURCE_LIST used to throw in the block entity tick
+           ("Ticking block entity" crash). */
+        if (soundCategory < 0 || soundCategory >= SoundLooperBlockEntity.SOURCE_LIST.length) {
             soundCategory = 0;
         }
         return soundCategory;
@@ -138,7 +141,7 @@ public class SoundLooperBlockEntity extends JCMBlockEntityBase {
     public void setData(String soundId, int soundCategory, int interval, float volume, boolean needRedstone, boolean limitRange, BlockPos corner1, BlockPos corner2) {
         this.soundID = soundId;
         this.repeatTick = interval;
-        this.soundCategory = soundCategory;
+        this.soundCategory = soundCategory < 0 || soundCategory >= SOURCE_LIST.length ? 0 : soundCategory;
         this.volume = volume;
         this.needRedstone = needRedstone;
         this.corner1 = corner1;

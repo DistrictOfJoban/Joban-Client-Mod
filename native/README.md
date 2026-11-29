@@ -345,6 +345,7 @@ void door_animation(VehicleContext& ctx, State& state, const Vehicle& vehicle,
 | `door.getState()` / `door.state()` | `door.state` / `door.stateCode` | `"closed"` / `"opening"` / `"open"` / `"closing"` |
 | `door.elapsed_millis()` | `door.elapsedMs` | ms since the current state began — the clock for custom durations |
 | `door.frame_delta_millis()` | `door.deltaMs` | ms since the previous frame of this vehicle |
+| `door.open_millis()` / `close_millis()` | `door.openDurationMs` / `door.closeDurationMs` | the declared `door_animation_time` durations (default 3200) — drive the motion with `elapsed_millis() / open_millis()` |
 
 Semantics shared by both languages:
 
@@ -358,6 +359,17 @@ Semantics shared by both languages:
   still applies (a leaf never opens less than `door.blocked`).
 - `elapsed_millis` restarts on every state change: drive a custom duration
   with it (`min(elapsed / duration, 1)`), not with `door.value`.
+- **Custom durations reach MTR itself.** Declare them next to the script —
+  `"door_animation_type": "cst:kcx_doors", "door_animation_time": {"open": 2000, "close": 1400}`
+  (ms; or one number for both; clamped to 200–20000; default 3200 = MTR's
+  rate). The client then ramps MTR's door value over exactly that long, so
+  door sounds, the open-doorway bookkeeping, PSD/APG doors and `door.value`
+  agree with the animation, and the **server** (with JCM installed — the
+  client hands it the table when joining) commands the close early enough and
+  holds the train until the doors are *fully closed* plus MTR's 1 s safety
+  delay, instead of leaving 3.2 s after the close command. `door.open_millis()`
+  / `close_millis()` hand the same numbers to the script. Without a
+  declaration nothing about MTR's timing changes.
 - The hook runs every frame regardless of the script's `rateLimit`. In JS it
   is a synchronous call on the render thread — keep it cheap (it runs once
   per distinct leaf per frame); a throwing hook enters the usual 4 s fail
@@ -373,8 +385,10 @@ Semantics shared by both languages:
 
 Snapshot layout: for ABI 17 modules the host writes `JcmDoorLeafTable`
 (+ `JcmDoorLeaf[]`) at byte offset 192 of the vehicle snapshot blob — right
-after `JcmVehicleSnapshot`, before every pool (ABI 17 modules use their own
-host-side layout group and never share a blob with older modules). Validate
+after `JcmVehicleSnapshot`, before every pool (a 64-byte header: magic / abi /
+count / `door_state` / `door_value` / `elapsed_millis` / `frame_delta_millis` /
+`open_millis` / `close_millis`, then the leaves). ABI 17 modules use their own
+host-side layout group and never share a blob with older modules. Validate
 `magic == MTR_DOOR_TABLE_MAGIC` before reading; the SDK does this in
 `VehicleContext`. Answers travel as `JCM_DOOR_OFFSET` (9) records
 (`JcmDoorOffset`: `leaf_index`, `x`, `z`; 20 bytes, 8-aligned to 24 in the

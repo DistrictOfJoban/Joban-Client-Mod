@@ -25,8 +25,9 @@ public abstract class ParsedScript {
     protected final ExecutorService executorService;
     protected final List<ScriptContent> scriptContents;
     protected final double rateLimit;
-    protected Exception capturedScriptException = null;
-    protected long lastFailedTime = -1;
+    protected volatile Exception capturedScriptException = null;
+    /* Volatile: written on the script executor, read on the render thread. */
+    protected volatile long lastFailedTime = -1;
 
     public ParsedScript(ScriptManager scriptManager, String displayName, String contextName, Configuration scriptConfiguration) {
         this.displayName = displayName;

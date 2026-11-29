@@ -63,6 +63,9 @@ public final class NativeBlockScriptDriver {
     /** Drive at most every N frames (~12 Hz at 60 fps). */
     private static final int DRIVE_INTERVAL = 5;
 
+    /** How often a binding re-reads its block facing (it only changes with the block state). */
+    private static final long FACING_RECHECK_MILLIS = 1000;
+
     /** Horizontal radius a vehicle enters the crossing's approach pool. */
     private static final double APPROACH_RADIUS = 64;
     /** Inside this radius (or this few seconds to arrival) the warning
@@ -89,8 +92,39 @@ public final class NativeBlockScriptDriver {
         long openEdgeMillis;
         long closeEdgeMillis;
         boolean edgesSeen;
+        /* Facing memo: the bound block's facing only changes with its block
+           state; re-reading it (world lookup + reflection) every replay frame
+           for every binding was pure waste. */
+        int facing = -1;
+        long facingCheckedAtMillis;
         State(NativeBlockScriptBindings.Binding binding) {
             this.binding = binding;
+        }
+    }
+
+    /* Vehicle head positions for the current drive pass: ONE position-tree
+       build per vehicle per pass, shared by every crossing binding. The old
+       code rebuilt MTR's whole car-position tree for every vehicle in the
+       world PER CROSSING (vehicles x crossings tree builds every drive). */
+    private static final java.util.ArrayList<org.mtr.core.tool.Vector> HEADS = new java.util.ArrayList<>();
+    private static final java.util.ArrayList<VehicleExtension> HEAD_VEHICLES = new java.util.ArrayList<>();
+    private static int headsFrame = Integer.MIN_VALUE;
+
+    private static void refreshHeads(int frame) {
+        if (headsFrame == frame) return;
+        headsFrame = frame;
+        HEADS.clear();
+        HEAD_VEHICLES.clear();
+        for (VehicleExtension vehicle : MinecraftClientData.getInstance().vehicles) {
+            final ObjectArrayList<org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectObjectImmutablePair<org.mtr.core.data.VehicleCar, ObjectArrayList<org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectObjectImmutablePair<org.mtr.core.tool.Vector, org.mtr.core.tool.Vector>>>>
+                    smoothed = vehicle.getSmoothedVehicleCarsAndPositions(0);
+            if (smoothed == null || smoothed.isEmpty()) continue;
+            final ObjectArrayList<org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectObjectImmutablePair<org.mtr.core.tool.Vector, org.mtr.core.tool.Vector>> firstCar = smoothed.get(0).right();
+            if (firstCar == null || firstCar.isEmpty()) continue;
+            final org.mtr.core.tool.Vector head = firstCar.get(0).left();
+            if (head == null) continue;
+            HEADS.add(head);
+            HEAD_VEHICLES.add(vehicle);
         }
     }
 
@@ -129,6 +163,7 @@ public final class NativeBlockScriptDriver {
 
         /* DRIVE at the reduced cadence. */
         if (frame % DRIVE_INTERVAL != 0) return;
+        refreshHeads(frame);
 
         for (NativeBlockScriptBindings.Binding binding : bindings) {
             if (!NativeScriptManager.isLoaded(binding.scriptId())) continue;
@@ -206,7 +241,12 @@ public final class NativeBlockScriptDriver {
 
     private static void replay(World world, State state) {
         final BlockPos pos = state.binding.pos();
-        final int facing = FangSuBlockProbe.facingOf(pos);
+        final long nowMillis = System.currentTimeMillis();
+        if (state.facing < 0 || nowMillis - state.facingCheckedAtMillis >= FACING_RECHECK_MILLIS) {
+            state.facing = FangSuBlockProbe.facingOf(pos);
+            state.facingCheckedAtMillis = nowMillis;
+        }
+        final int facing = state.facing;
         final Direction direction = Direction.values()[facing];
         final StoredMatrixTransformations transform = new StoredMatrixTransformations(
                 0.5 + pos.getX(), pos.getY(), 0.5 + pos.getZ());
@@ -228,16 +268,10 @@ public final class NativeBlockScriptDriver {
         data.pos = pos;
         data.fangsuPresent = FangSuBlockProbe.present();
         data.trackYawDegrees = FangSuBlockProbe.crossingTrackYaw(pos);
-        for (VehicleExtension vehicle : MinecraftClientData.getInstance().vehicles) {
-            /* Head position: first car's first bogie position, the same
-               source VehicleWrapper flattens into PositionAndRotation. */
-            final ObjectArrayList<org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectObjectImmutablePair<org.mtr.core.data.VehicleCar, ObjectArrayList<org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectObjectImmutablePair<org.mtr.core.tool.Vector, org.mtr.core.tool.Vector>>>>
-                    smoothed = vehicle.getSmoothedVehicleCarsAndPositions(0);
-            if (smoothed == null || smoothed.isEmpty()) continue;
-            final ObjectArrayList<org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectObjectImmutablePair<org.mtr.core.tool.Vector, org.mtr.core.tool.Vector>> firstCar = smoothed.get(0).right();
-            if (firstCar == null || firstCar.isEmpty()) continue;
-            final org.mtr.core.tool.Vector head = firstCar.get(0).left();
-            if (head == null) continue;
+        /* Heads were built once for this drive pass (see refreshHeads). */
+        for (int h = 0; h < HEADS.size(); h++) {
+            final VehicleExtension vehicle = HEAD_VEHICLES.get(h);
+            final org.mtr.core.tool.Vector head = HEADS.get(h);
             final double dx = head.x - (pos.getX() + 0.5);
             final double dz = head.z - (pos.getZ() + 0.5);
             final double distance = Math.sqrt(dx * dx + dz * dz);

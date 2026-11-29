@@ -172,7 +172,10 @@ extern "C" {
        that doorway open and how far it is blocked), and the table
        header carries the vehicle's door phase (state / elapsed /
        frame-delta millis) — the clock a custom open/close duration is
-       driven by. Every pool offset is blob-relative and host-computed,
+       driven by — plus the declared open/close durations
+       (open_millis / close_millis, "door_animation_time"; 3200 = MTR's
+       rate), which the client door-value ramp and the server's departure
+       hold follow. Every pool offset is blob-relative and host-computed,
        so the layout stays self-consistent; ABI 17 modules get their
        own host-side layout group and never share a blob with older
        modules, whose blobs carry no table at all.
@@ -685,7 +688,7 @@ typedef struct JcmDoorLeaf {
     float    doorway_max[3];
 } JcmDoorLeaf;
 
-/* Table header at JCM_VEHICLE_DOOR_TABLE_OFFSET; leaves[] follows at +48. */
+/* Table header at JCM_VEHICLE_DOOR_TABLE_OFFSET; leaves[] follows at +64. */
 typedef struct JcmDoorLeafTable {
     uint32_t magic;           /* MTR_DOOR_TABLE_MAGIC                        */
     uint32_t abi_version;     /* 17                                           */
@@ -696,13 +699,15 @@ typedef struct JcmDoorLeafTable {
     double   door_value;      /* MTR's own 0..1 progress (== snapshot.door_value) */
     double   elapsed_millis;  /* ms since door_state began                    */
     double   frame_delta_millis; /* ms since the previous frame of this vehicle */
+    double   open_millis;     /* declared opening duration ("door_animation_time", 3200 = MTR) */
+    double   close_millis;    /* declared closing duration; the train departs close_millis + 1000 after the close command */
     /* JcmDoorLeaf leaves[count]; immediately after this struct */
 } JcmDoorLeafTable;
 
 #ifdef __cplusplus
 static_assert(sizeof(JcmDoorOffset)     == 20, "JcmDoorOffset layout changed");
 static_assert(sizeof(JcmDoorLeaf)      == 40, "JcmDoorLeaf layout changed");
-static_assert(sizeof(JcmDoorLeafTable) == 48, "JcmDoorLeafTable layout changed");
+static_assert(sizeof(JcmDoorLeafTable) == 64, "JcmDoorLeafTable layout changed");
 static_assert(JCM_VEHICLE_DOOR_TABLE_OFFSET == 192, "door table must follow JcmVehicleSnapshot");
 #endif
 

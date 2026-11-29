@@ -194,10 +194,12 @@ public final class NativeScriptManager {
 
     /* ABI 17 door-leaf table layout, shared with NativeSnapshot and the
        C++ JcmDoorLeaf / JcmDoorLeafTable structs (mtr_native.h). */
-    public static final int DOOR_TABLE_SIZE = 48;
+    public static final int DOOR_TABLE_SIZE = 64;
     public static final int DOOR_LEAF_SIZE = 40;
     public static final int DOOR_TABLE_MAGIC = 0x4A444F52; /* 'JDOR' */
     public static final int DOOR_MAX_LEAVES = 128;
+    /** MTR's door move time — the open/close value written when a vehicle declares nothing. */
+    public static final int DOOR_DEFAULT_MOVE_TIME = 3200;
 
     /**
      * ABI 17: the door-leaf table appended to a vehicle snapshot blob for
@@ -206,7 +208,11 @@ public final class NativeScriptManager {
      * render thread, read by {@link NativeSnapshot}. JDK-only on purpose
      * (the bare-javac harness compiles this class).
      *
-     * <p>Leaf fields, 12 floats per leaf (48 bytes; the C++ struct packs
+     * <p>Header (64 bytes): magic, abi, count, capacity, door_state, pad,
+     * door_value, elapsed_millis, frame_delta_millis, open_millis,
+     * close_millis (the vehicle's declared {@code door_animation_time} — the
+     * durations the client ramp and the server departure hold use).
+     * Leaf fields, 12 floats per leaf (48 bytes; the C++ struct packs
      * them into 40 — see NativeSnapshot): xMultiplier, zMultiplier,
      * blocked, flipped (0/1), open (0/1), unused, doorway min xyz,
      * doorway max xyz.
@@ -217,6 +223,8 @@ public final class NativeScriptManager {
         public double doorValue;           /* MTR door progress 0..1 */
         public double elapsedMillis;       /* ms since the current door state began */
         public double frameDeltaMillis;    /* ms since the previous frame */
+        public double openMillis;          /* declared opening duration (default 3200) */
+        public double closeMillis;         /* declared closing duration (default 3200) */
         public int count;                  /* valid leaves */
         public float[] leaves = new float[0];
     }

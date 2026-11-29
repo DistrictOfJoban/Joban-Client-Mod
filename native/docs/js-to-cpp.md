@@ -69,6 +69,7 @@ in `mtr_custom_resources.json` exactly like the JS entries.
 | `door.doorwayMinX` … `door.doorwayMaxZ` | `door.doorway_min()[0..2]` / `door.doorway_max()[0..2]` |
 | `door.value` / `door.state` (`"opening"`) / `door.stateCode` | `door.door_value()` / `door.getState()` / `door.state()` (`mtr::DoorState::OPENING`) |
 | `door.elapsedMs` / `door.deltaMs` | `door.elapsed_millis()` / `door.frame_delta_millis()` |
+| `door.openDurationMs` / `door.closeDurationMs`（`door_animation_time`） | `door.open_millis()` / `door.close_millis()` |
 
 ## GraphicsTexture / canvas
 

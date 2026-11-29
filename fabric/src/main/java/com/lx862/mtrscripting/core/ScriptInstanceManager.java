@@ -7,6 +7,7 @@ import com.lx862.mtrscripting.core.util.DataReaderJS;
 import com.lx862.mtrscripting.core.util.ScriptResourceUtil;
 
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
 /**
@@ -14,7 +15,11 @@ import java.util.function.Supplier;
  */
 @ApiInternal
 public class ScriptInstanceManager {
-    private final Map<UniqueKey, ScriptInstance> instances = new HashMap<>();
+    /* Yanyang: instances are CREATED on the render thread (vehicle / door
+       drivers), retired on the client tick thread and wiped on reload from
+       the main thread — a plain HashMap threw ConcurrentModificationException
+       in tick() the moment a render-thread put() landed mid-iteration. */
+    private final Map<UniqueKey, ScriptInstance> instances = new ConcurrentHashMap<>();
     private int elapsedTick = 0;
 
     public <T> ScriptInstance<T> getInstance(UniqueKey id, Supplier<ScriptInstance<T>> getInstance) {
@@ -24,8 +29,8 @@ public class ScriptInstanceManager {
         }
 
         ScriptInstance<T> newInstance = getInstance.get();
-        instances.put(id, newInstance);
-        return newInstance;
+        final ScriptInstance<T> raced = instances.putIfAbsent(id, newInstance);
+        return raced == null ? newInstance : (ScriptInstance<T>) raced;
     }
 
     public <T> ScriptInstance<T> getInstance(UniqueKey id) {
@@ -36,23 +41,18 @@ public class ScriptInstanceManager {
         return new HashMap<>(this.instances);
     }
 
+    public boolean isEmpty() {
+        return instances.isEmpty();
+    }
+
 
 
     public int tick() {
         elapsedTick++;
         int removedInstance = 0;
-        /* Yanyang: full-map snapshot copy per call (2 manager ticks = 40
-           copies/sec); only snapshot when the loop actually needs to remove
-           something. */
-        Map<UniqueKey, ScriptInstance> snapshot = null;
+        /* ConcurrentHashMap: removal during iteration is legal, so the old
+           full-map snapshot copy is gone entirely. */
         for(Map.Entry<UniqueKey, ScriptInstance> entry : instances.entrySet()) {
-            if(entry.getValue().shouldInvalidate()) {
-                snapshot = new HashMap<>(instances);
-                break;
-            }
-        }
-        if(snapshot != null)
-        for(Map.Entry<UniqueKey, ScriptInstance> entry : snapshot.entrySet()) {
             if(entry.getValue().shouldInvalidate()) {
                 ScriptInstance<?> instance = entry.getValue();
                 removedInstance++;
@@ -73,7 +73,7 @@ public class ScriptInstanceManager {
      * Dispose and clear all script instance
      */
     public void reset() {
-        for(ScriptInstance<?> instance : new HashMap<>(instances).values()) {
+        for(ScriptInstance<?> instance : instances.values()) {
             instance.getScript().invokeDisposeFunctions(instance, null);
         }
         instances.clear();
