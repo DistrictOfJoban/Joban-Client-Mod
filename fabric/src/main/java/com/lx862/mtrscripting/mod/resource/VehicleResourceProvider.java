@@ -257,14 +257,14 @@ public class VehicleResourceProvider implements ScriptResourceProvider {
             final JsonElement openElement = object.has("open") ? object.get("open") : null;
             final JsonElement closeElement = object.has("close") ? object.get("close") : null;
             if (!isNumber(openElement) && !isNumber(closeElement)) {
-                MTRScriptingModClient.LOGGER.warn("[MTR Scripting via JCM] Vehicle {}: "door_animation_time" must be a number or an object with numeric "open" / "close" — ignoring it.", vehicleId);
+                MTRScriptingModClient.LOGGER.warn("[MTR Scripting via JCM] Vehicle {}: \"door_animation_time\" must be a number or an object with numeric \"open\" / \"close\" — ignoring it.", vehicleId);
                 return null;
             }
             final int fallback = com.lx862.jcm.mod.data.DoorAnimationTiming.DEFAULT_MOVE_TIME;
             open = isNumber(openElement) ? openElement.getAsInt() : fallback;
             close = isNumber(closeElement) ? closeElement.getAsInt() : fallback;
         } else {
-            MTRScriptingModClient.LOGGER.warn("[MTR Scripting via JCM] Vehicle {}: "door_animation_time" must be a number or an object with numeric "open" / "close" — ignoring it.", vehicleId);
+            MTRScriptingModClient.LOGGER.warn("[MTR Scripting via JCM] Vehicle {}: \"door_animation_time\" must be a number or an object with numeric \"open\" / \"close\" — ignoring it.", vehicleId);
             return null;
         }
         final int clampedOpen = com.lx862.jcm.mod.data.DoorAnimationTiming.clamp(open);

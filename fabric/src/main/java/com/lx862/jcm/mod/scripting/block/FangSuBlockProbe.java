@@ -241,7 +241,7 @@ final class FangSuBlockProbe {
     private static final Object MISSING = new Object();
     private static final java.util.concurrent.ConcurrentHashMap<Class<?>, Object> METHOD_CACHE = new java.util.concurrent.ConcurrentHashMap<>();
 
-    private static java.lang.reflect.Method method(Class<?> owner, String name, Class<?>... params) {
+    private static java.lang.reflect.Method cachedMethod(Class<?> owner, String name, Class<?>... params) {
         final java.util.Map<Class<?>, Object> cache = METHOD_CACHE;
         final String key = params.length == 0 ? name : name + "/" + params[0].getName();
         final java.util.concurrent.ConcurrentHashMap<String, Object> perClass = (java.util.concurrent.ConcurrentHashMap<String, Object>) cache.computeIfAbsent(owner, c -> new java.util.concurrent.ConcurrentHashMap<String, Object>());
@@ -264,18 +264,18 @@ final class FangSuBlockProbe {
         try {
             final BlockState state = world.getBlockState(pos);
             final Object rawState = state.data;
-            final java.lang.reflect.Method getProperties = method(rawState.getClass(), "getProperties");
+            final java.lang.reflect.Method getProperties = cachedMethod(rawState.getClass(), "getProperties");
             if (getProperties == null) return 2;
             final Object properties = getProperties.invoke(rawState);
             for (Object property : (java.util.Collection<?>) properties) {
                 final Class<?> propertyClass = property.getClass();
                 if (!"DirectionProperty".equals(propertyClass.getSimpleName())) continue;
-                final java.lang.reflect.Method getName = method(propertyClass, "getName");
+                final java.lang.reflect.Method getName = cachedMethod(propertyClass, "getName");
                 if (getName == null || !"facing".equals(getName.invoke(property))) continue;
                 final Class<?> propertyBase = propertyClass.getSuperclass();
                 Object value = null;
-                java.lang.reflect.Method getter = method(rawState.getClass(), "get", propertyBase);
-                if (getter == null) getter = method(rawState.getClass(), "getValue", propertyBase);
+                java.lang.reflect.Method getter = cachedMethod(rawState.getClass(), "get", propertyBase);
+                if (getter == null) getter = cachedMethod(rawState.getClass(), "getValue", propertyBase);
                 if (getter != null) {
                     value = getter.invoke(rawState, property);
                 }
