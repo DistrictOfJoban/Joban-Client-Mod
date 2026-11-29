@@ -272,14 +272,17 @@ public class RhinoParsedScript extends ParsedScript {
             cx.setClassShutter(new MTRRhinoClassShutter(scriptManager.getClassShutter()));
             timing.prepareForScript(scriptInstance);
             scriptInstance.beginTrackExecuteTime();
+            /* `cx` is reassigned on entry, so the state-object supplier
+               closes over an effectively-final alias of it. */
+            final Context context = cx;
             for (Function func : functions) {
-                result = func.call(cx, scope, scope, extraArgument == null ? new Object[] {
+                result = func.call(context, scope, scope, extraArgument == null ? new Object[] {
                         scriptInstance.getContextObject(),
-                        scriptInstance.getOrCreateStateObject(() -> cx.newObject(scope)),
+                        scriptInstance.getOrCreateStateObject(() -> context.newObject(scope)),
                         scriptInstance.getWrapperObject()
                 } : new Object[] {
                         scriptInstance.getContextObject(),
-                        scriptInstance.getOrCreateStateObject(() -> cx.newObject(scope)),
+                        scriptInstance.getOrCreateStateObject(() -> context.newObject(scope)),
                         scriptInstance.getWrapperObject(),
                         extraArgument
                 });
