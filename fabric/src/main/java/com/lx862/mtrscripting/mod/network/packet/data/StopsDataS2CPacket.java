@@ -1,7 +1,6 @@
 package com.lx862.mtrscripting.mod.network.packet.data;
 
 import com.lx862.jcm.mod.config.JCMClientConfig;
-import com.lx862.jcm.mod.registry.Networking;
 import com.lx862.mtrscripting.mod.MTRScriptingModClient;
 import com.lx862.mtrscripting.mod.impl.mtr.vehicle.VehicleDataCache;
 import org.mtr.mapping.registry.PacketHandler;
@@ -106,9 +105,9 @@ public class StopsDataS2CPacket extends PacketHandler {
         platformIds.removeIf(e -> VehicleDataCache.mtrData.platforms.stream().anyMatch(obj -> e == obj.getId()));
         sidingIds.removeIf(e -> VehicleDataCache.mtrData.sidings.stream().anyMatch(obj -> e == obj.getId()));
 
-        // Don't bother if we don't need any data
-        if(stationIds.size() + sidingIds.size() + routeIds.size() + platformIds.size() == 0) return;
-
-        Networking.sendPacketToServer(new RequestMTRDataC2SPacket(stationIds, sidingIds, routeIds, platformIds));
+        /* Goes through the per-vehicle backoff in VehicleDataCache: if this
+           answer is lost or comes back incomplete, the render path re-asks for
+           whatever is still missing instead of leaving the stops nameless. */
+        VehicleDataCache.requestMTRData(vehicleId, stationIds, sidingIds, routeIds, platformIds);
     }
 }

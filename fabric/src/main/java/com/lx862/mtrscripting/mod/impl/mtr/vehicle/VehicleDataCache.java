@@ -1,8 +1,11 @@
 package com.lx862.mtrscripting.mod.impl.mtr.vehicle;
 
-import com.lx862.mtrscripting.mod.network.packet.data.RequestStopsDataC2SPacket;
+import com.lx862.jcm.mod.config.JCMClientConfig;
 import com.lx862.jcm.mod.registry.Networking;
+import com.lx862.mtrscripting.mod.MTRScriptingModClient;
 import com.lx862.mtrscripting.mod.impl.mtr.MTRDatasetHolder;
+import com.lx862.mtrscripting.mod.network.packet.data.RequestMTRDataC2SPacket;
+import com.lx862.mtrscripting.mod.network.packet.data.RequestStopsDataC2SPacket;
 import org.mtr.core.data.*;
 import org.mtr.mod.client.MinecraftClientData;
 import org.mtr.mod.data.VehicleExtension;
@@ -21,7 +24,8 @@ public class VehicleDataCache {
     public static final MTRDatasetHolder mtrData = new MTRDatasetHolder();
     /* Yanyang: written on the render thread (request markers), the packet
        thread (answers) and the main thread (vehicle dispose) — synchronized
-       views, because the maps legitimately hold null markers. */
+       views. (An answered entry is simply present; there are no more null
+       markers — see PendingRequest.) */
     private static final Map<Long, SimplifiedStopsData> vehicleStopsCache = java.util.Collections.synchronizedMap(new HashMap<>());
 
     /* Data transfer counter to diagnose network usage in Debug Overlay */
@@ -45,19 +49,126 @@ public class VehicleDataCache {
         VehicleWrapper.StopsData data;
         SimplifiedStopsData source;
         long sourceRevision;
+        /* Detail completeness of the built graph (station / platform / route /
+           siding objects resolved). While incomplete the render path keeps
+           asking the server for the missing ids with backoff — see
+           requestMissingDetails. Ids of 0 are never fetchable and are not
+           counted as missing. */
+        boolean detailsComplete = true;
+        final List<Long> missingStationIds = new ArrayList<>();
+        final List<Long> missingSidingIds = new ArrayList<>();
+        final List<Long> missingRouteIds = new ArrayList<>();
+        final List<Long> missingPlatformIds = new ArrayList<>();
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Request bookkeeping — join / far-teleport recovery                  */
+    /* ------------------------------------------------------------------ */
+
+    /**
+     * In-flight request marker with retry timing.
+     *
+     * <p>The old code marked a vehicle as "requested" with a null marker and
+     * never sent again. That is fine while the server answers every request,
+     * but it does not: right after joining the world or after a far teleport
+     * the first renderable frame fires the request while the server cannot
+     * resolve it yet (siding / depot / vehicle not found from the ids the
+     * client has at that instant, the simulator still starting up, an
+     * exception while compiling the route, or fetching disabled by config).
+     * The server then drops the request without an answer and the client stays
+     * on the limited, client-assembled stop list (every {@code distance == -1})
+     * until the scripts are reloaded — a reload being the only path that called
+     * {@link #clearData()}.
+     *
+     * <p>Every request now carries a deadline. An unanswered one is re-sent with
+     * exponential backoff ({@link #RETRY_BASE_NANOS} doubling up to
+     * {@link #RETRY_MAX_NANOS}); a changed siding id re-sends immediately.
+     */
+    private static final class PendingRequest {
+        long sidingId = Long.MIN_VALUE;
+        long sentAtNanos;
+        long timeoutNanos;
+        int attempts;
+    }
+
+    private static final Map<Long, PendingRequest> pendingStopsRequests = java.util.Collections.synchronizedMap(new HashMap<>());
+    private static final Map<Long, PendingRequest> pendingDetailsRequests = java.util.Collections.synchronizedMap(new HashMap<>());
+    private static final long RETRY_BASE_NANOS = 2_000_000_000L;
+    private static final long RETRY_MAX_NANOS = 30_000_000_000L;
+
+    private static long backoffNanos(int attempts) {
+        final int shift = Math.min(Math.max(attempts - 1, 0), 10);
+        return Math.min(RETRY_BASE_NANOS << shift, RETRY_MAX_NANOS);
+    }
+
+    private static boolean due(PendingRequest pending, long nowNanos) {
+        return nowNanos - pending.sentAtNanos >= pending.timeoutNanos;
     }
 
     /**
      * Sends a Minecraft packet to request the full stops data from the specified vehicle.
-     * Packet only sent on first invocation of the vehicleId
+     * Re-sent with backoff while the server has not answered.
      * @param vehicleId The numeric id of the vehicle
      * @param sidingId The numeric siding id of the belonging vehicle
      */
     public static void requestVehicleStopsData(long vehicleId, long sidingId) {
-        if(!vehicleStopsCache.containsKey(vehicleId)) {
-            vehicleStopsCache.put(vehicleId, null);
-            Networking.sendPacketToServer(new RequestStopsDataC2SPacket(vehicleId, sidingId));
+        if(vehicleStopsCache.containsKey(vehicleId)) return; /* answered already */
+
+        final long now = System.nanoTime();
+        PendingRequest pending = pendingStopsRequests.get(vehicleId);
+        if(pending == null) {
+            pending = new PendingRequest();
+            pendingStopsRequests.put(vehicleId, pending);
+        } else if(pending.sidingId == sidingId && !due(pending, now)) {
+            return; /* the same question is already in flight */
         }
+
+        final boolean retry = pending.attempts > 0;
+        pending.sidingId = sidingId;
+        pending.sentAtNanos = now;
+        pending.attempts++;
+        pending.timeoutNanos = backoffNanos(pending.attempts);
+
+        /* One visible line per vehicle (the first retry) so latest.log shows why
+           a script is still on the limited stop list; later retries only in
+           debug mode. */
+        if(retry && (pending.attempts == 2 || JCMClientConfig.INSTANCE.debugMode.value())) {
+            MTRScriptingModClient.LOGGER.warn("[MTR Scripting via JCM] Full stop data for vehicle {} (siding {}) was not answered by the server — retrying (attempt {}, next retry in {} ms). Scripts keep the client-assembled limited stop list until the server answers.",
+                    vehicleId, sidingId, pending.attempts, pending.timeoutNanos / 1_000_000L);
+        }
+        Networking.sendPacketToServer(new RequestStopsDataC2SPacket(vehicleId, sidingId));
+    }
+
+    /**
+     * Second round of data fetching (station / siding / route / platform
+     * details for a vehicle's stops), with the same per-vehicle backoff so a
+     * dropped answer cannot leave the stop list without names forever.
+     */
+    public static void requestMTRData(long vehicleId, List<Long> stationIds, List<Long> sidingIds, List<Long> routeIds, List<Long> platformIds) {
+        if(stationIds.size() + sidingIds.size() + routeIds.size() + platformIds.size() == 0) return;
+
+        final long now = System.nanoTime();
+        PendingRequest pending = pendingDetailsRequests.get(vehicleId);
+        if(pending != null && !due(pending, now)) return;
+        if(pending == null) {
+            pending = new PendingRequest();
+            pendingDetailsRequests.put(vehicleId, pending);
+        }
+        pending.sentAtNanos = now;
+        pending.attempts++;
+        pending.timeoutNanos = backoffNanos(pending.attempts);
+        Networking.sendPacketToServer(new RequestMTRDataC2SPacket(stationIds, sidingIds, routeIds, platformIds));
+    }
+
+    private static void requestMissingDetails(long vehicleId, BuiltStops built) {
+        if(built.detailsComplete) return;
+        if(built.missingStationIds.isEmpty() && built.missingSidingIds.isEmpty()
+                && built.missingRouteIds.isEmpty() && built.missingPlatformIds.isEmpty()) {
+            built.detailsComplete = true;
+            return;
+        }
+        requestMTRData(vehicleId, built.missingStationIds, built.missingSidingIds,
+                built.missingRouteIds, built.missingPlatformIds);
     }
 
     public static VehicleWrapper.StopsData buildVehicleStopsData(VehicleExtension vehicleExtension) {
@@ -73,11 +184,29 @@ public class VehicleDataCache {
             name/manual time from it. */
             cached.data.siding = VehicleDataCache.mtrData.sidingIdMap.get(
                     vehicleExtension.vehicleExtraData.getSidingId());
+            /* Details the server has not delivered yet: keep asking (throttled). */
+            if(!cached.detailsComplete) requestMissingDetails(vehicleExtension.getId(), cached);
             return cached.data;
         }
 
         Siding siding = VehicleDataCache.mtrData.sidingIdMap.get(vehicleExtension.vehicleExtraData.getSidingId());
         VehicleWrapper.StopsData stopsData = new VehicleWrapper.StopsData(siding, true);
+
+        if(cached == null) {
+            cached = new BuiltStops();
+            builtStopsCache.put(vehicleExtension.getId(), cached);
+        }
+        cached.detailsComplete = siding != null;
+        cached.missingStationIds.clear();
+        cached.missingSidingIds.clear();
+        cached.missingRouteIds.clear();
+        cached.missingPlatformIds.clear();
+        /* A siding id of 0 means "not synced yet" and is never fetchable; it is
+           not worth a request (the stops request re-sends when the id arrives). */
+        if(siding == null && vehicleExtension.vehicleExtraData.getSidingId() != 0) {
+            cached.missingSidingIds.add(vehicleExtension.vehicleExtraData.getSidingId());
+            cached.detailsComplete = false;
+        }
 
         long lastPlatformId = 0;
         int stopIdx = 0;
@@ -86,6 +215,10 @@ public class VehicleDataCache {
             long routeId = routeStopsData.routeId;
             SimplifiedRoute route = VehicleDataCache.mtrData.routeIdMap.get(routeId);
             stopsData.routeToRun.add(routeId);
+            if(route == null && !cached.missingRouteIds.contains(routeId)) {
+                cached.missingRouteIds.add(routeId);
+                cached.detailsComplete = false;
+            }
 
             Station destinationStation = VehicleDataCache.mtrData.stationIdMap.get(routeStopsData.stops.get(routeStopsData.stops.size()-1).stationId);
 
@@ -97,6 +230,14 @@ public class VehicleDataCache {
             for(SimplifiedStop simplifiedStop : routeStopsData.stops) {
                 Station station = VehicleDataCache.mtrData.stationIdMap.get(simplifiedStop.stationId);
                 Platform platform = VehicleDataCache.mtrData.platformIdMap.get(simplifiedStop.platformId);
+                if(station == null && simplifiedStop.stationId != 0 && !cached.missingStationIds.contains(simplifiedStop.stationId)) {
+                    cached.missingStationIds.add(simplifiedStop.stationId);
+                    cached.detailsComplete = false;
+                }
+                if(platform == null && simplifiedStop.platformId != 0 && !cached.missingPlatformIds.contains(simplifiedStop.platformId)) {
+                    cached.missingPlatformIds.add(simplifiedStop.platformId);
+                    cached.detailsComplete = false;
+                }
                 VehicleWrapper.Stop thisStop = new VehicleWrapper.Stop(route, station, platform, station == null ? platform == null ? "" : platform.getName() : station.getName(), simplifiedStop.destination, simplifiedStop.customDestination, simplifiedStop.distance, simplifiedStop.turnbackPlatform);
                 thisStop.destinationStation = destinationStation;
 
@@ -139,13 +280,12 @@ public class VehicleDataCache {
             }
         }
 
-        if(cached == null) {
-            cached = new BuiltStops();
-            builtStopsCache.put(vehicleExtension.getId(), cached);
-        }
         cached.data = stopsData;
         cached.source = simplifiedStopsData;
         cached.sourceRevision = revision;
+        /* Kick the first detail request for whatever is still missing right
+           away; the hot path above keeps asking with backoff until complete. */
+        if(!cached.detailsComplete) requestMissingDetails(vehicleExtension.getId(), cached);
         return stopsData;
     }
 
@@ -154,6 +294,9 @@ public class VehicleDataCache {
         mtrDataByteCounter = 0;
         vehicleStopsCache.clear();
         builtStopsCache.clear();
+        pendingStopsRequests.clear();
+        pendingDetailsRequests.clear();
+        VehicleWrapper.StopsData.clearLimitedCache();
         mtrData.stations.clear();
         mtrData.platforms.clear();
         mtrData.routes.clear();
@@ -168,11 +311,17 @@ public class VehicleDataCache {
 
     public static void putStopsDataCache(long vehicleId, SimplifiedStopsData stopsData) {
         vehicleStopsCache.put(vehicleId, stopsData);
+        pendingStopsRequests.remove(vehicleId);
+        /* The stop list changed: the detail request is re-evaluated from the
+           freshly built graph (which may need different station ids). */
+        pendingDetailsRequests.remove(vehicleId);
     }
 
     public static void clearStopsDataCache(long vehicleId) {
         vehicleStopsCache.remove(vehicleId);
         builtStopsCache.remove(vehicleId);
+        pendingStopsRequests.remove(vehicleId);
+        pendingDetailsRequests.remove(vehicleId);
     }
 
     public static void putMTRDataCache(MTRDatasetHolder other) {

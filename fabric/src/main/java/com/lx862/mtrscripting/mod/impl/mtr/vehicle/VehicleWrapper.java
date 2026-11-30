@@ -251,6 +251,13 @@ public class VehicleWrapper {
         private static final long LIMITED_TTL_NANOS = 1_000_000_000L;
         private static final int LIMITED_MAX = 256;
 
+        /** Dropped together with the rest of VehicleDataCache on world leave /
+            script reload: a new world must not reuse the previous one's graphs
+            (they embed the old dataset's route / station objects). */
+        public static void clearLimitedCache() {
+            LIMITED_CACHE.clear();
+        }
+
         private static final class Limited {
             VehicleScriptContext.DataFetchMode mode;
             long signature;
