@@ -72,7 +72,8 @@ public class RenderDRLAPGDoor<T extends APGDoorDRLBlockEntity> extends BlockEnti
 
         switch (type) {
             case 2:
-                MainRenderer.scheduleRender(new Identifier(String.format("jsblock:textures/block/psdapg/drlapg/apg_door_%s_%s.png", half ? "top" : "bottom", side ? "right" : "left")), false, QueuedRenderLayer.EXTERIOR, (graphicsHolderNew, offset) -> {
+                String textureId = "jsblock:textures/block/psdapg/drlapg/apg_door_" + (half ? "top" : "bottom") + "_" + (side ? "right" : "left") + ".png";
+                MainRenderer.scheduleRender(new Identifier(textureId), false, QueuedRenderLayer.EXTERIOR, (graphicsHolderNew, offset) -> {
                     storedMatrixTransformations.transform(graphicsHolderNew, offset);
                     (half ? MODEL_APG_TOP : MODEL_APG_BOTTOM).render(graphicsHolderNew, light, overlay, 1, 1, 1, 1);
                     graphicsHolderNew.pop();

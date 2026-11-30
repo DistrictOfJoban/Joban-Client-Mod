@@ -30,7 +30,7 @@ public class GraphicsTexture implements Closeable {
         this.width = width;
         this.height = height;
         this.dynamicTexture = new NativeImageBackedTexture(new NativeImage(width, height, false));
-        this.identifier = MTRScriptingMod.id(String.format("dynamic/graphics/%s", UUID.randomUUID()));
+        this.identifier = MTRScriptingMod.id("dynamic/graphics/" + UUID.randomUUID());
 
         MinecraftClient.getInstance().execute(() -> {
             // Use GL Swizzle to remap color. MC's NativeImage is BGRA
