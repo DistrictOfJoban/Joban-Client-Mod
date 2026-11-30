@@ -14,13 +14,16 @@ Both server and client are advised to be updated for the best experience.
 
 ### Scripting
 - Add `QuadDrawCall.light()` for rendering the quad with a custom light value.
+- `Text.color()`, `Texture.color()` and `QuadDrawCall.color()` now additionally accepts a 32bit ARGB value, allowing the alpha component to be specified. (e.g. `0xAAFFFFFF`)
+  - Overlapping translucent elements may cause depth sorting issue, please use with care.
+  - If a custom `renderType` is specified, ensure the `_TRANSLUCENT` variant is used.
 - Revise Scripting Restriction list, most scripts should be unaffected.
 - **Vehicle Scripting:**
   - Fix `isRendered()` and `isCarRendered()` sometimes returning false when onboard a train, even though it is rendered.
 - **Eyecandy Scripting:**
   - Fix`EyecandyWrapper.isCrosshairTarget()` not returning a consistent value with vanilla in adventure mode.
 - **PIDS Scripting:**
-  - Fix `TextWrapper.shadowed()` having the shadow rendered in-front of the text instead of behind.
+  - Fix `Text.shadowed()` having the shadow rendered in-front of the text instead of behind.
 
 ## Translations
 Thanks to the following people who have contributed translations for this release! (No particular order):

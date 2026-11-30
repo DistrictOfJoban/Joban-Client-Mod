@@ -16,7 +16,7 @@ public class QuadDrawCall extends RenderDrawCall<QuadDrawCall> {
     private Direction normalOverride = null;
     private Identifier textureId;
     private QueuedRenderLayer renderType;
-    private int color = 0xFFFFFF;
+    private int color = RenderHelper.ARGB_WHITE;
     private int lightOverride = -1;
     private float u1 = 0;
     private float v1 = 0;
@@ -90,8 +90,13 @@ public class QuadDrawCall extends RenderDrawCall<QuadDrawCall> {
         return this;
     }
 
-    public QuadDrawCall color(int color) {
-        this.color = color;
+    public QuadDrawCall color(long colorLong) {
+        int color = (int)colorLong;
+        if ((color & 0xFF000000) == 0) { // Assume alpha is not given, full alpha
+            this.color = color | 0xFF000000;
+        } else {
+            this.color = color;
+        }
         return this;
     }
 

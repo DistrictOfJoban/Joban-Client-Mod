@@ -17,6 +17,7 @@ import org.mtr.mod.render.StoredMatrixTransformations;
 import java.util.ArrayList;
 import java.util.List;
 
+import static com.lx862.jcm.mod.render.RenderHelper.ARGB_BLACK;
 import static com.lx862.jcm.mod.render.RenderHelper.MAX_RENDER_LIGHT;
 
 public class TextWrapper extends PIDSDrawCall<TextWrapper> {
@@ -30,7 +31,7 @@ public class TextWrapper extends PIDSDrawCall<TextWrapper> {
     protected double scale;
     protected int overflowMode;
     protected int alignment;
-    protected int color;
+    protected int color = ARGB_BLACK;
     protected double lineHeight;
     protected double marqueeProgressOverride;
     protected double marqueeDurationOverride;
@@ -144,8 +145,13 @@ public class TextWrapper extends PIDSDrawCall<TextWrapper> {
         return this;
     }
 
-    public TextWrapper color(int color) {
-        this.color = color;
+    public TextWrapper color(long colorLong) {
+        int color = (int)colorLong;
+        if ((color & 0xFF000000) == 0) { // Assume alpha is not given, full alpha
+            this.color = color | 0xFF000000;
+        } else {
+            this.color = color;
+        }
         return this;
     }
 

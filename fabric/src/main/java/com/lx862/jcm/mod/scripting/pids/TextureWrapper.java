@@ -48,8 +48,13 @@ public class TextureWrapper extends PIDSDrawCall<TextureWrapper> {
         return this;
     }
 
-    public TextureWrapper color(int color) {
-        this.color = color;
+    public TextureWrapper color(long colorLong) {
+        int color = (int)colorLong;
+        if ((color & 0xFF000000) == 0) { // Assume alpha is not given, full alpha
+            this.color = color | 0xFF000000;
+        } else {
+            this.color = color;
+        }
         return this;
     }
 
@@ -89,7 +94,7 @@ public class TextureWrapper extends PIDSDrawCall<TextureWrapper> {
         MainRenderer.scheduleRender(this.textureId, false, this.renderType, (graphicsHolderNew, offset) -> {
 //          graphicsHolderNew.push(); // Applied with storedMatrixTransformations.transform
             storedMatrixTransformations.transform(graphicsHolderNew, offset);
-            RenderHelper.drawTexture(graphicsHolderNew, 0, 0, 0, (float)this.w, (float)this.h, this.u1, this.v1, this.u2, this.v2, facing, ARGB_BLACK + this.color, this.naturalLight ? light : MAX_RENDER_LIGHT);
+            RenderHelper.drawTexture(graphicsHolderNew, 0, 0, 0, (float)this.w, (float)this.h, this.u1, this.v1, this.u2, this.v2, facing, this.color, this.naturalLight ? light : MAX_RENDER_LIGHT);
             graphicsHolderNew.pop();
         });
     }
