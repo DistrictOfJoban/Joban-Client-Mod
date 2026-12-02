@@ -1,5 +1,9 @@
 # 更新日志 / Changelog
 
+## 2.3.0-1.0.2（2026-12-02 发布，Release v2.3.0-1.0.2，与 port/mtr-4.1.0 的 mtr4.1.x 系列同一 Release；本系列 jar 文件名带 mtr4.0.x 标记）
+
+以下 beta.1–beta.3 的全部内容与 2026-11-30 的停站数据重发修复（1584f6dad5）均包含在本版中。
+
 ## 2.3.0-1.0.2-beta.3（2026-11-30 脚本驱动的列车开关门动画：door_animation_type）
 
 - **新增（JS + C++ 双侧）：脚本驱动的开关门动画（`door_animation_type`，原生 ABI 17）——用户在 `mtr_custom_resources.json` 的 `vehicles[]` 每列车子项中新增 `"door_animation_type": "<脚本id>"`，直接指定一个 `vehicleScripts` 条目（读取逻辑与 `scriptId` 完全相同：同一声明、同一 JS / C++ / 混合加载路径），由脚本接管该列车**全部车门部件**的开合曲线，取代部件 `doorAnimationType` 的 `STANDARD` / `CONSTANT` / `PLUG_*` 等内置枚举与 MTR 固定 3.2 秒的匀速斜坡——开关门时长、缓动、塞拉门「先外弹再滑移」编排、按门洞差异化逻辑均成为资源包内容**。

@@ -11,6 +11,11 @@ on:
         type: string
         required: true
         description: Version without the v prefix
+      publish:
+        type: boolean
+        required: false
+        default: true
+        description: Publish a GitHub Release with the built jars (false = build the jars and the SDK as artifacts only)
 permissions:
   contents: read
 env:
@@ -214,8 +219,50 @@ jobs:
           path: build/*.jar
           retention-days: 1
           if-no-files-found: error
+  sdk:
+    # Bundles the native script SDK (headers + sources + the three example
+    # modules compiled for all eight release platforms) as a workflow
+    # artifact, so the multi-branch aggregate release (2.3.0-1.0.2: the
+    # mtr4.0.x jars from this branch and the mtr4.1.x jars from
+    # port/mtr-4.1.0 share ONE release) can download both branches' jars
+    # and SDKs and publish them together, while a plain publish=true
+    # dispatch still ships the SDK with the release exactly as before.
+    needs: natives
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: native-*
+          path: native-dist
+          merge-multiple: true
+      - name: Package the native SDK
+        run: |
+          set -euo pipefail
+          test "$(find native-dist/examples -type f | wc -l | tr -d ' ')" = 24
+          python3 - <<'PY'
+          import os, subprocess, zipfile
+          from pathlib import Path
+          files=subprocess.check_output(['git','ls-files','native'],text=True).splitlines()
+          with zipfile.ZipFile(f'jcm-native-sdk-{os.environ["RELEASE_VERSION"]}.zip','w',zipfile.ZIP_DEFLATED) as archive:
+              archive.write('LICENSE')
+              for name in files:
+                  path=Path(name)
+                  if path.is_file(): archive.write(path,path)
+              for path in Path('native-dist/examples').rglob('*'):
+                  if path.is_file(): archive.write(path,path.relative_to('native-dist'))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jcm-native-sdk-${{ env.RELEASE_VERSION }}
+          path: jcm-native-sdk-*.zip
+          retention-days: 1
+          if-no-files-found: error
   publish:
-    needs: [build, model-upload]
+    needs: [build, model-upload, sdk]
+    if: ${{ inputs.publish }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -230,24 +277,13 @@ jobs:
           merge-multiple: true
       - uses: actions/download-artifact@v4
         with:
-          pattern: native-*
-          path: native-dist
+          pattern: jcm-native-sdk-*
+          path: release-sdk
           merge-multiple: true
-      - name: Require all twelve jars and package a separate SDK
+      - name: Require all twelve jars and the packaged SDK
         run: |
           test "$(find release-jars -name '*.jar' -type f | wc -l)" -eq 12
-          python3 - <<'PY'
-          import os,subprocess,zipfile
-          from pathlib import Path
-          files=subprocess.check_output(['git','ls-files','native'],text=True).splitlines()
-          with zipfile.ZipFile('jcm-native-sdk-' + os.environ['RELEASE_VERSION'] + '.zip','w',zipfile.ZIP_DEFLATED) as archive:
-              archive.write('LICENSE')
-              for name in files:
-                  path=Path(name)
-                  if path.is_file(): archive.write(path,path)
-              for path in Path('native-dist/examples').rglob('*'):
-                  if path.is_file(): archive.write(path,path.relative_to('native-dist'))
-          PY
+          test "$(find release-sdk -name '*.zip' -type f | wc -l)" -eq 1
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ inputs.publish-tag }}
@@ -258,4 +294,4 @@ jobs:
           fail_on_unmatched_files: true
           files: |
             release-jars/*.jar
-            jcm-native-sdk-*.zip
+            release-sdk/*.zip
