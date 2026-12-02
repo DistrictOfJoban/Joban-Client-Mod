@@ -1,0 +1,103 @@
+# Aggregate Release — publishes the MTR 4.0.x (main) and MTR 4.1.x
+# (port/mtr-4.1.0) release jars under ONE GitHub Release.
+#
+# 2.3.0-1.0.2 onwards, a release covers both MTR lines at once: dispatch
+# "Release Build" on BOTH branches with publish=false (each leaves its jars
+# and native SDK as workflow artifacts), then dispatch THIS workflow with
+# the two run ids. The jars carry the MTR line in their filename
+# (JCM-Yanyang-<loader>-<version>-mtr4.0.x/mtr4.1.x+<mc>.jar), so the
+# sixteen jars and both SDK zips land in the same release.
+name: Aggregate Release
+on:
+  workflow_dispatch:
+    inputs:
+      publish-tag:
+        type: string
+        required: true
+        description: Aggregate release version without the v prefix (e.g. 2.3.0-1.0.2)
+      port-run-id:
+        type: string
+        required: true
+        description: Release Build run id on port/mtr-4.1.0 (dispatched with publish=false)
+      main-run-id:
+        type: string
+        required: true
+        description: Release Build run id on main (dispatched with publish=false)
+      target-commitish:
+        type: string
+        required: false
+        description: Commit the release tag points at (defaults to this branch's head)
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Download the mtr4.1.x jars (port branch Release Build)
+        uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.port-run-id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          pattern: jars-*
+          path: release-mtr41
+          merge-multiple: true
+      - name: Download the mtr4.0.x jars (main branch Release Build)
+        uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.main-run-id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          pattern: jars-*
+          path: release-mtr40
+          merge-multiple: true
+      - name: Download both native SDKs
+        uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.port-run-id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          pattern: jcm-native-sdk-*
+          path: release-sdk
+          merge-multiple: true
+      - name: Download the mtr4.0.x native SDK
+        uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.main-run-id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          pattern: jcm-native-sdk-*
+          path: release-sdk
+          merge-multiple: true
+      - name: Verify the sixteen jars and both SDKs
+        env:
+          TAG: ${{ inputs.publish-tag }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, re, sys
+          ver = os.environ["TAG"]
+          pat41 = re.compile(r"^JCM-Yanyang-(fabric|neoforge)-" + re.escape(ver) + r"-mtr4\.1\.x\+1\.21\.[14]\.jar$")
+          pat40 = re.compile(r"^JCM-Yanyang-(fabric|forge)-" + re.escape(ver) + r"-mtr4\.0\.x\+1\.(17\.1|18\.2|19\.2|19\.4|20\.1|20\.4)\.jar$")
+          j41 = sorted(os.listdir("release-mtr41"))
+          j40 = sorted(os.listdir("release-mtr40"))
+          sdks = sorted(os.listdir("release-sdk"))
+          assert len(j41) == 4 and all(pat41.match(n) for n in j41), j41
+          assert len(j40) == 12 and all(pat40.match(n) for n in j40), j40
+          expected_sdks = sorted(["jcm-native-sdk-" + ver + "-mtr4.0.x.zip", "jcm-native-sdk-" + ver + "-mtr4.1.x.zip"])
+          assert sdks == expected_sdks, (sdks, expected_sdks)
+          print("verified 4 mtr4.1.x jars + 12 mtr4.0.x jars + 2 SDK zips:")
+          for n in j41 + j40 + sdks:
+              print("  ", n)
+          PY
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ inputs.publish-tag }}
+          target_commitish: ${{ inputs.target-commitish }}
+          name: JCM v${{ inputs.publish-tag }}
+          body_path: .github/release-notes.md
+          fail_on_unmatched_files: true
+          files: |
+            release-mtr41/*.jar
+            release-mtr40/*.jar
+            release-sdk/*.zip
