@@ -71,7 +71,7 @@ jobs:
           try ./gradlew build -Pminecraft_version="$MC_VERSION" -Partifact_date=".artifact_$NOW" -Pjcm_build_jdk=25 --console=plain
           ./gradlew --stop || true
           ls -la build/
-          test "$(find build -maxdepth 1 -name 'JCM-fabric-*.jar' | wc -l)" -eq 1
+          test "$(find build -maxdepth 1 -name 'JCM-Yanyang-fabric-*.jar' | wc -l)" -eq 1
       - name: Assemble a minimal dedicated server
         run: |
           set -euo pipefail
@@ -88,7 +88,7 @@ jobs:
             done
           }
           mkdir -p server/mods
-          cp build/JCM-fabric-*.jar server/mods/jcm.jar
+          cp build/JCM-Yanyang-fabric-*.jar server/mods/jcm.jar
           cd server
           # Standalone fabric server launcher (downloads the vanilla server
           # jar + loader libraries on first boot).
