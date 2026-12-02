@@ -24,8 +24,16 @@ import urllib.request
 import uuid
 
 
-VERSION = "2.3.0-1.0.0"
-TAG = "v" + VERSION
+# The 2.3.0-1.0.2 release is aggregate: it carries BOTH MTR lines' jars
+# (mtr4.0.x from main + mtr4.1.x from port/mtr-4.1.0) under ONE release tag.
+# The tag carries no MTR suffix; the jar filenames do. This publisher covers
+# the mtr4.0.x line; the sibling mtr4.1.x jars are skipped by name (see
+# SIBLING_LINE_JAR).
+VERSION = "2.3.0-1.0.2-mtr4.0.x"
+TAG = "v2.3.0-1.0.2"
+# Jars of the other MTR line in the same aggregate release: present in the
+# release / download dir, but not this publisher's business.
+SIBLING_LINE_JAR = re.compile(r"^JCM-Yanyang-(?:fabric|neoforge)-.*-mtr4\.1\.x\+.*\.jar$")
 REPOSITORY = "https://github.com/BugQuantumCore/Joban-Client-Mod-Yanyang"
 API = "https://api.modrinth.com/v2"
 USER_AGENT = "BugQuantumCore/Joban-Client-Mod-Yanyang-publisher/1.0 (github.com/BugQuantumCore/Joban-Client-Mod-Yanyang)"
@@ -101,7 +109,7 @@ def _hash_file(path):
 def discover_artifacts(release: dict, jars_dir: Path) -> list[Artifact]:
     _validate_release(release)
     expected = {
-        f"JCM-{loader}-{VERSION}+{minecraft}.jar": (minecraft, loader)
+        f"JCM-Yanyang-{loader}-{VERSION}+{minecraft}.jar": (minecraft, loader)
         for minecraft in MINECRAFT_VERSIONS for loader in LOADERS
     }
     assets = {}
@@ -111,13 +119,16 @@ def discover_artifacts(release: dict, jars_dir: Path) -> list[Artifact]:
         name = asset["name"]
         if not name.lower().endswith(".jar"):
             continue
+        if name not in expected and SIBLING_LINE_JAR.match(name):
+            continue
         _require(name not in assets, "Duplicate GitHub release jar: " + name)
         assets[name] = asset
     _require(set(assets) == set(expected), "GitHub release must contain exactly the twelve expected jars")
     directory = Path(jars_dir)
     _require(directory.is_dir(), "Jar directory does not exist")
     try:
-        paths = {path.name: path for path in directory.iterdir()}
+        paths = {path.name: path for path in directory.iterdir()
+                 if not (path.name not in expected and SIBLING_LINE_JAR.match(path.name))}
     except OSError:
         raise PublishError("Cannot list jar directory") from None
     _require(set(paths) == set(expected), "Jar directory must contain exactly the twelve expected jar files")

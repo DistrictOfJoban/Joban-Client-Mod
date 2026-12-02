@@ -25,7 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import publish_modrinth as publisher
 
 
-VERSION = "2.3.0-1.0.0"
+VERSION = "2.3.0-1.0.2-mtr4.0.x"
 PROJECT = "kMMJcRqY"
 REPOSITORY = "https://github.com/BugQuantumCore/Joban-Client-Mod-Yanyang"
 MINECRAFT = ("1.17.1", "1.18.2", "1.19.2", "1.19.4", "1.20.1", "1.20.4")
@@ -130,16 +130,16 @@ class ReleaseFixture(unittest.TestCase):
         self.jars = self.root / "jars"
         self.jars.mkdir()
         self.release = {
-            "tag_name": "v" + VERSION,
+            "tag_name": publisher.TAG,
             "draft": False,
             "prerelease": False,
-            "html_url": REPOSITORY + "/releases/tag/v" + VERSION,
+            "html_url": REPOSITORY + "/releases/tag/" + publisher.TAG,
             "body": "正式版说明：屏蔽门、线路数据与原生脚本修复。\n",
             "assets": [],
         }
         for minecraft in MINECRAFT:
             for loader in ("fabric", "forge"):
-                name = f"JCM-{loader}-{VERSION}+{minecraft}.jar"
+                name = f"JCM-Yanyang-{loader}-{VERSION}+{minecraft}.jar"
                 content = b"PK\x03\x04" + name.encode("ascii") + b"\nfixture-only\n"
                 (self.jars / name).write_bytes(content)
                 self.release["assets"].append({
@@ -172,7 +172,7 @@ class ReleaseValidationTests(ReleaseFixture):
         self.assertEqual(publisher.load_release(path), self.release)
         invalid = [
             ("tag_name", "v2.3.0"), ("tag_name", "v2.3.0-1.0.0-build.1"),
-            ("tag_name", "2.3.0-1.0.0"), ("draft", True), ("draft", None),
+            ("tag_name", "2.3.0-1.0.0"), ("tag_name", "v" + VERSION), ("draft", True), ("draft", None),
             ("prerelease", True), ("prerelease", None),
             ("html_url", "https://github.com/elsewhere/repo/releases/tag/v" + VERSION),
             ("assets", None), ("body", {"unexpected": "object"}),
@@ -204,7 +204,7 @@ class ReleaseValidationTests(ReleaseFixture):
         for artifact in artifacts:
             with self.subTest(filename=artifact.filename):
                 blob = artifact.path.read_bytes()
-                self.assertEqual(artifact.filename, f"JCM-{artifact.loader}-{VERSION}+{artifact.minecraft}.jar")
+                self.assertEqual(artifact.filename, f"JCM-Yanyang-{artifact.loader}-{VERSION}+{artifact.minecraft}.jar")
                 self.assertEqual(artifact.version_number, f"{VERSION}+{artifact.minecraft}-{artifact.loader}")
                 self.assertEqual(artifact.sha512, hashlib.sha512(blob).hexdigest())
                 self.assertEqual(artifact.sha256, hashlib.sha256(blob).hexdigest())
@@ -229,6 +229,28 @@ class ReleaseValidationTests(ReleaseFixture):
         for index, release in enumerate(variants):
             with self.subTest(variant=index), self.assertRaises(publisher.PublishError):
                 publisher.discover_artifacts(release, self.jars)
+
+    def test_sibling_line_jars_in_the_aggregate_release_are_ignored(self):
+        # 2.3.0-1.0.2 is an aggregate release: the four mtr4.1.x jars (the
+        # port/mtr-4.1.0 line) travel in the same release and may share the
+        # download dir; the 4.0.x publisher must skip them, not reject them.
+        release = deepcopy(self.release)
+        siblings = []
+        for minecraft in ("1.21.1", "1.21.4"):
+            for loader in ("fabric", "neoforge"):
+                name = f"JCM-Yanyang-{loader}-2.3.0-1.0.2-mtr4.1.x+{minecraft}.jar"
+                content = b"PK\x03\x04" + name.encode("ascii") + b"\nfixture-only\n"
+                (self.jars / name).write_bytes(content)
+                release["assets"].append({
+                    "name": name, "size": len(content), "state": "uploaded",
+                    "digest": "sha256:" + hashlib.sha256(content).hexdigest(),
+                })
+                siblings.append(name)
+        release["assets"].append({"name": "jcm-native-sdk-2.3.0-1.0.2-mtr4.1.x.zip", "size": 1})
+        artifacts = publisher.discover_artifacts(release, self.jars)
+        self.assertEqual(len(artifacts), 12)
+        self.assertNotIn({"minecraft": "1.21.1"}, [{"minecraft": a.minecraft} for a in artifacts])
+        self.assertTrue(all(a.filename not in siblings for a in artifacts))
 
     def test_missing_extra_and_wrongly_named_local_files_rejected(self):
         source = self.artifacts()[0].path

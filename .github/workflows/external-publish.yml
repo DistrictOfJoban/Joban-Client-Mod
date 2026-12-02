@@ -53,7 +53,10 @@ jobs:
           set -euo pipefail
           mkdir -p jars
           echo "Downloading assets of release $TAG"
-          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.jar' --dir jars
+          # 2.3.0-1.0.2 is an aggregate release (both MTR lines' jars under one
+          # tag); this publisher covers the mtr4.0.x line, so download only its
+          # twelve jars — the jars are named JCM-Yanyang-<loader>-<version>-mtr4.0.x+<mc>.jar
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern 'JCM-Yanyang-*-mtr4.0.x+*.jar' --dir jars
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > release_body.md
           ls -la jars
           COUNT=$(ls jars/*.jar | wc -l)
@@ -142,7 +145,7 @@ jobs:
 
           uploaded = []
           for fn in targets:
-              m = re.match(r"JCM-(fabric|forge)-(.+)\+(1\.17\.1|1\.18\.2|1\.19\.2|1\.19\.4|1\.20\.1|1\.20\.4)\.jar$", fn)
+              m = re.match(r"JCM-Yanyang-(fabric|forge)-(.+)\+(1\.17\.1|1\.18\.2|1\.19\.2|1\.19\.4|1\.20\.1|1\.20\.4)\.jar$", fn)
               assert m, f"unparseable jar name: {fn}"
               loader, ver, mc = m.groups()
               lname = "Fabric" if loader == "fabric" else "Forge"
@@ -279,7 +282,7 @@ jobs:
 
           uploaded = []
           for fn in jars:
-              m = re.match(r"JCM-(fabric|forge)-(.+)\+(1\.17\.1|1\.18\.2|1\.19\.2|1\.19\.4|1\.20\.1|1\.20\.4)\.jar$", fn)
+              m = re.match(r"JCM-Yanyang-(fabric|forge)-(.+)\+(1\.17\.1|1\.18\.2|1\.19\.2|1\.19\.4|1\.20\.1|1\.20\.4)\.jar$", fn)
               assert m, f"unparseable jar name: {fn}"
               loader, ver, mc = m.groups()
               deps = [{"project_id": mtr["id"], "dependency_type": "required"}]
@@ -287,9 +290,15 @@ jobs:
                   deps.append({"project_id": fapi["id"], "dependency_type": "required"})
               if jcm:
                   deps.append({"project_id": jcm["id"], "dependency_type": "incompatible"})
-              # Modrinth caps version_number length; "yanyang.N+<mc>-<loader>"
-              # is the format all previously uploaded versions already use.
-              vnum = ".".join(ver.split(".")[-2:]) + f"+{mc}-{loader}"
+              # Modrinth caps version_number length; the previous convention
+              # took the last two dot-segments of the version, which the
+              # "-mtr4.0.x" suffix now collapses to "0.x" (not unique across
+              # releases). Strip the leading JCM version ("2.3.0-") and the
+              # MTR-line marker instead: "1.0.2+<mc>-<loader>" stays short
+              # and unique per release.
+              short = ver.split("-", 1)[1] if "-" in ver else ver
+              short = "-".join(p for p in short.split("-") if not p.startswith("mtr"))
+              vnum = f"{short}+{mc}-{loader}"
               data = json.dumps({
                   "name": f"JCM {ver} ({loader.capitalize()} {mc})",
                   "version_number": vnum,

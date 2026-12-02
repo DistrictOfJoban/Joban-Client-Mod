@@ -72,14 +72,18 @@ remapJar {
 }
 
 tasks.register("moveBuild") {
+    dependsOn tasks.named('remapJar')
     doLast {
         delete fileTree("../build").matching {
             include "**/*fabric*"
         }
         copy {
-            from "build/libs/JCM-fabric-${version}.jar"
+            // Name-agnostic (mirrors the neoforge moveBuild): the archives
+            // base name is configurable (JCM-Yanyang since 2.3.0-1.0.2), so
+            // copy the remapJar output itself instead of a hardcoded
+            // "JCM-fabric-<version>.jar" filename.
+            from tasks.named('remapJar').get().archiveFile
             into "../build"
-            rename { fileName -> fileName }
         }
     }
 }

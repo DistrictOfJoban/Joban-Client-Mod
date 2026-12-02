@@ -63,7 +63,7 @@ jobs:
       - name: Download the verified GitHub Release jar
         env:
           GH_TOKEN: ${{ github.token }}
-          FILE_NAME: JCM-${{ matrix.loader }}-${{ inputs.publish-tag }}+${{ matrix.minecraft }}.jar
+          FILE_NAME: JCM-Yanyang-${{ matrix.loader }}-${{ inputs.publish-tag }}+${{ matrix.minecraft }}.jar
           RELEASE_TAG: v${{ inputs.publish-tag }}
         run: |
           set -euo pipefail
@@ -79,7 +79,7 @@ jobs:
         with:
           curseforge-id: 1736483
           curseforge-token: ${{ secrets.CURSEFORGE_PAT }}
-          files: dist/JCM-${{ matrix.loader }}-${{ inputs.publish-tag }}+${{ matrix.minecraft }}.jar
+          files: dist/JCM-Yanyang-${{ matrix.loader }}-${{ inputs.publish-tag }}+${{ matrix.minecraft }}.jar
           name: '[${{ matrix.loader }} ${{ matrix.minecraft }}] v${{ inputs.publish-tag }}'
           version: v${{ inputs.publish-tag }}+${{ matrix.minecraft }}
           version-type: ${{ inputs.release-type }}

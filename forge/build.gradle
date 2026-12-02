@@ -83,12 +83,17 @@ tasks.named('jarJar') {
 }
 
 tasks.register("moveBuild") {
+    dependsOn tasks.named('jarJar')
     doLast {
         delete fileTree("../build").matching {
             include "**/*forge*"
         }
         copy {
-            from "build/libs/JCM-forge-${version}.jar"
+            // Name-agnostic (mirrors the neoforge moveBuild): the archives
+            // base name is configurable (JCM-Yanyang since 2.3.0-1.0.2), so
+            // copy the jarJar output itself instead of a hardcoded
+            // "JCM-forge-<version>.jar" filename.
+            from tasks.named('jarJar').get().archiveFile
             into "../build"
         }
     }
