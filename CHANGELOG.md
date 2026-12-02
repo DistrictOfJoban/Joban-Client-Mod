@@ -1,5 +1,9 @@
 # 更新日志 / Changelog
 
+## 2.3.0-1.0.2-hotfix.1（2026-12-03 发布，Release v2.3.0-1.0.2-hotfix.1，与 port/mtr-4.1.0 的 mtr4.1.x 系列同一 Release）
+
+- **本系列（mtr4.0.x / MTR 4.0.5 / 1.17.1–1.20.4）无任何代码变更**，仅为与 mtr4.1.x 系列保持同一 Release 与同一版本号而重新构建。此次热修复针对的 NeoForge 1.21.1 启动崩溃（`Duplicate registration pids_4`）只存在于 mtr4.1.x 系列：该系列经 MTR 4.1 的 `RegistryServer` 注册内容，全部 id 落在 `mtr:` 命名空间，JCM 的 `PIDS_1A` 方块实体沿用了与 MTR 竖排 PIDS 相同的 `pids_4`；本系列（MTR 4.0）经独立的 `Registry` 注册，内容位于 `jsblock:` 命名空间，不存在该冲突。
+
 ## 2.3.0-1.0.2（2026-12-02 发布，Release v2.3.0-1.0.2，与 port/mtr-4.1.0 的 mtr4.1.x 系列同一 Release；本系列 jar 文件名带 mtr4.0.x 标记）
 
 以下 beta.1–beta.3 的全部内容与 2026-11-30 的停站数据重发修复（1584f6dad5）均包含在本版中。
