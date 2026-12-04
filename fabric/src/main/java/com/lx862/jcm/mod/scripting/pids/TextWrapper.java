@@ -145,13 +145,15 @@ public class TextWrapper extends PIDSDrawCall<TextWrapper> {
         return this;
     }
 
-    public TextWrapper color(long colorLong) {
-        int color = (int)colorLong;
-        if ((color & 0xFF000000) == 0) { // Assume alpha is not given, full alpha
-            this.color = color | 0xFF000000;
-        } else {
-            this.color = color;
-        }
+    public TextWrapper color(int color) {
+        this.color = 0xFF000000 | color;
+        return this;
+    }
+
+    public TextWrapper alpha(float alpha) {
+        if(alpha < 0 || alpha > 1) throw new IllegalArgumentException("Alpha [" + alpha + "] out of range 0.0 - 1.0!");
+        int alphaValue = Math.round(alpha*255);
+        this.color = (alphaValue << 24) | (color & 0x00FFFFFF);
         return this;
     }
 

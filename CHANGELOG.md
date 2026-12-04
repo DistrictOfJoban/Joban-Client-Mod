@@ -12,8 +12,8 @@ This release focuses on bug fixes and various scripting enhancements.
 
 ### Scripting
 - Add `QuadDrawCall.light()` for rendering the quad with a custom light value.
-- `Text.color()`, `Texture.color()` and `QuadDrawCall.color()` now additionally accepts a 32bit ARGB value, allowing the alpha component to be specified. (e.g. `0xAAFFFFFF`)
-  - Overlapping translucent elements may cause depth sorting issue, please use with care.
+- `Text.alpha()`, `Texture.alpha()` and `QuadDrawCall.alpha()` to specify the alpha color component.
+  - Overlapping translucent elements may cause depth sorting issue/render-order dependent, please use with care.
   - If a custom `renderType` is specified, ensure the `_TRANSLUCENT` variant is used.
 - Revise Scripting Restriction list, most scripts should be unaffected.
 - **Vehicle Scripting:**
