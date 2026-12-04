@@ -26,6 +26,7 @@ This release focuses on bug fixes and various scripting enhancements.
   - Fix `isRendered()` and `isCarRendered()` sometimes returning false when onboard a train, even though it is rendered.
 - **PIDS Scripting:**
   - Fix `Text.shadowed()` having the shadow rendered in-front of the text instead of behind.
+  - For boolean-type option like `Text.italic()`, `Text.bold()`, `Texture.naturalLight()` etc, you may now pass in an actual boolean as the first parameter. This allows you to insert a variable, without needing some conditional method execution.
 - **Lift Scripting**
   - Add `LiftWrapper.getCurrentFloor()` instead of requiring you to iterate the floor list. 
 

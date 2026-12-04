@@ -80,7 +80,11 @@ public class TextureWrapper extends PIDSDrawCall<TextureWrapper> {
     }
 
     public TextureWrapper naturalLight() {
-        this.naturalLight = true;
+        return naturalLight(true);
+    }
+
+    public TextureWrapper naturalLight(boolean bl) {
+        this.naturalLight = bl;
         return this;
     }
 

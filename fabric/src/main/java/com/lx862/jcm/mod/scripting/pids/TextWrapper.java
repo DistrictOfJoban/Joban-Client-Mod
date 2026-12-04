@@ -79,11 +79,6 @@ public class TextWrapper extends PIDSDrawCall<TextWrapper> {
         return this;
     }
 
-    public TextWrapper shadowed() {
-        this.shadow = true;
-        return this;
-    }
-
     public TextWrapper stretchXY() {
         this.overflowMode = 1;
         return this;
@@ -134,12 +129,38 @@ public class TextWrapper extends PIDSDrawCall<TextWrapper> {
     }
 
     public TextWrapper italic() {
-        this.styleItalic = true;
-        return this;
+        return italic(true);
     }
 
     public TextWrapper bold() {
-        this.styleBold = true;
+        return bold(true);
+    }
+
+    public TextWrapper shadowed() {
+        return shadowed(true);
+    }
+
+    public TextWrapper naturalLight() {
+        return naturalLight(true);
+    }
+
+    public TextWrapper italic(boolean bl) {
+        this.styleItalic = bl;
+        return this;
+    }
+
+    public TextWrapper bold(boolean bl) {
+        this.styleBold = bl;
+        return this;
+    }
+
+    public TextWrapper shadowed(boolean bl) {
+        this.shadow = bl;
+        return this;
+    }
+
+    public TextWrapper naturalLight(boolean bl) {
+        this.naturalLight = bl;
         return this;
     }
 
@@ -152,11 +173,6 @@ public class TextWrapper extends PIDSDrawCall<TextWrapper> {
         if(alpha < 0 || alpha > 1) throw new IllegalArgumentException("Alpha [" + alpha + "] out of range 0.0 - 1.0!");
         int alphaValue = Math.round(alpha*255);
         this.color = (alphaValue << 24) | (color & 0x00FFFFFF);
-        return this;
-    }
-
-    public TextWrapper naturalLight() {
-        this.naturalLight = true;
         return this;
     }
 
