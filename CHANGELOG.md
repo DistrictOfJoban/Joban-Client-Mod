@@ -1,8 +1,6 @@
 # JCM v2.3.1 for MTR 4.0.5 has been released!
 
-This is a minor release focused on bug-fixes.
-
-Both server and client are advised to be updated for the best experience.
+This release focuses on bug fixes and various scripting enhancements.
 
 ## General
 - Fix typing an alphabet into a numeric GUI text field could crash the client
@@ -24,6 +22,8 @@ Both server and client are advised to be updated for the best experience.
   - Fix`EyecandyWrapper.isCrosshairTarget()` not returning a consistent value with vanilla in adventure mode.
 - **PIDS Scripting:**
   - Fix `Text.shadowed()` having the shadow rendered in-front of the text instead of behind.
+- **Lift Scripting**
+  - Add `LiftWrapper.getCurrentFloor()` instead of requiring you to iterate the floor list. 
 
 ## Translations
 Thanks to the following people who have contributed translations for this release! (No particular order):

@@ -21,6 +21,7 @@ import java.util.List;
 public class LiftWrapper {
     private final Lift liftObject;
     private final List<Floor> floors;
+    private final Floor currentFloor;
     private final ScriptVector3f pos;
     private final boolean shouldRender;
     private final long id;
@@ -38,42 +39,61 @@ public class LiftWrapper {
     private final boolean doorway1Openable;
     private final boolean doorway2Openable;
 
-    public LiftWrapper(MinecraftClientData.LiftWrapper liftWrapper, World worldView) {
-        this.liftObject = liftWrapper.getLift();
+    public LiftWrapper(Lift lift, boolean shouldRender, World worldView) {
+        this.liftObject = lift;
         this.floors = new ArrayList<>();
-        this.shouldRender = liftWrapper.shouldRender;
-        this.id = liftWrapper.getLift().getId();
-        this.direction = liftWrapper.getLift().getDirection().sign;
-        this.width = liftWrapper.getLift().getWidth();
-        this.height = liftWrapper.getLift().getHeight();
-        this.depth = liftWrapper.getLift().getDepth();
-        this.offsetX = liftWrapper.getLift().getOffsetX();
-        this.offsetY = liftWrapper.getLift().getOffsetY();
-        this.offsetZ = liftWrapper.getLift().getOffsetZ();
-        this.isDoubleSided = liftWrapper.getLift().getIsDoubleSided();
-        this.doorValue = liftWrapper.getLift().getDoorValue();
+        this.shouldRender = shouldRender;
+        this.id = lift.getId();
+        this.direction = lift.getDirection().sign;
+        this.width = lift.getWidth();
+        this.height = lift.getHeight();
+        this.depth = lift.getDepth();
+        this.offsetX = lift.getOffsetX();
+        this.offsetY = lift.getOffsetY();
+        this.offsetZ = lift.getOffsetZ();
+        this.isDoubleSided = lift.getIsDoubleSided();
+        this.doorValue = lift.getDoorValue();
 
-        Angle angle = liftWrapper.getLift().getAngle();
+        Angle angle = lift.getAngle();
         this.angleDegrees = angle.angleDegrees;
         this.angleRadians = angle.angleRadians;
 
-        PositionAndRotation absolutePositionAndRotation = getLiftPositionAndRotation(ClientWorld.cast(worldView), liftObject);
+        PositionAndRotation absolutePositionAndRotation = getLiftPositionAndRotation(ClientWorld.cast(worldView), lift);
         this.pos = new ScriptVector3f(absolutePositionAndRotation.position);
 
         /* Populate floors */
-        populateFloors(this.floors, liftWrapper.getLift(), worldView);
+        populateFloors(this.floors, lift, worldView);
         this.floors.sort((e, f) -> e.index - f.index);
 
-        Box doorway1 = new Box(-0.75F, 0.0F, -liftObject.getDepth() / (double)2.0F + (double)0.25F, 0.75F, 0.0F, -liftObject.getDepth() / (double)2.0F);
-        Box doorway2 = new Box(-0.75F, 0.0F, liftObject.getDepth() / (double)2.0F - (double)0.25F, 0.75F, 0.0F, liftObject.getDepth() / (double)2.0F);
+        Floor currentFloor = null;
+        for(Floor floor : this.floors) {
+            if(floor.isCurrentFloor()) {
+                currentFloor = floor;
+                break;
+            }
+        }
+        this.currentFloor = currentFloor;
 
-        if (!liftObject.hasCoolDown()) {
+        Box doorway1 = new Box(-0.75F, 0.0F, -lift.getDepth() / (double)2.0F + (double)0.25F, 0.75F, 0.0F, -lift.getDepth() / (double)2.0F);
+        Box doorway2 = new Box(-0.75F, 0.0F, lift.getDepth() / (double)2.0F - (double)0.25F, 0.75F, 0.0F, lift.getDepth() / (double)2.0F);
+
+        if (!lift.hasCoolDown()) {
             doorway1Openable = false;
             doorway2Openable = false;
         } else {
             doorway1Openable = MTRUtil.canOpenDoors(doorway1, absolutePositionAndRotation);
-            doorway2Openable = liftObject.getIsDoubleSided() && MTRUtil.canOpenDoors(doorway2, absolutePositionAndRotation);
+            doorway2Openable = lift.getIsDoubleSided() && MTRUtil.canOpenDoors(doorway2, absolutePositionAndRotation);
         }
+    }
+
+    public static LiftWrapper fromLift(Lift lift) {
+        World world = World.cast(MinecraftClient.getInstance().getWorldMapped());
+        return new LiftWrapper(lift, true, world);
+    }
+
+    public static LiftWrapper fromLiftWrapper(MinecraftClientData.LiftWrapper liftWrapper) {
+        World world = World.cast(MinecraftClient.getInstance().getWorldMapped());
+        return new LiftWrapper(liftWrapper.getLift(), liftWrapper.shouldRender, world);
     }
 
     public Lift getMtrLift() {
@@ -150,6 +170,10 @@ public class LiftWrapper {
 
     public List<Floor> getFloors() {
         return new ArrayList<>(this.floors);
+    }
+
+    public Floor getCurrentFloor() {
+        return this.currentFloor;
     }
 
     public boolean isClientPlayerRiding() {

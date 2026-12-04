@@ -39,7 +39,7 @@ public class RenderLiftsMixin {
             LiftResourceProvider.LiftScriptConfiguration scriptEntry = MtrScriptingResourceManager.lift.getScriptEntry(style);
             if(scriptEntry == null) continue;
 
-            LiftWrapper wrapperObject = new LiftWrapper(liftWrapper, World.cast(MinecraftClient.getInstance().getWorldMapped()));
+            LiftWrapper wrapperObject = LiftWrapper.fromLiftWrapper(liftWrapper);
             LiftScriptInstance scriptInstance = (LiftScriptInstance) MTRContentScripting.getScriptManager().getInstanceManager().getInstance(new UniqueKey("lift", liftWrapper.getLift().getHexId()), () -> new LiftScriptInstance(new LiftScriptContext(liftWrapper.getLift()), wrapperObject, scriptEntry.parsedScript()));
             if(scriptInstance == null) continue;
 
