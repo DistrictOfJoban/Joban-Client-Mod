@@ -59,4 +59,9 @@ public class ArrivalsWrapper {
     public int length() {
         return arrivals.size();
     }
+
+    @Override
+    public String toString() {
+        return "ArrivalsWrapper[length=" + this.arrivals.size() + "]";
+    }
 }

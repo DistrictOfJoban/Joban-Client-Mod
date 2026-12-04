@@ -251,5 +251,11 @@ public class LiftWrapper {
         public boolean isTargetFloor() {
             return this.isTargetFloor;
         }
+
+        @Override
+        public String toString() {
+            return "LiftWrapper.Floor[index=" + this.index + ", number=" + this.number + ", description=" + this.description + ", pos=" +
+                    this.pos + ", isCurrentFloor=" + this.isCurrentFloor + ", isTargetFloor=" + this.isTargetFloor + "]";
+        }
     }
 }

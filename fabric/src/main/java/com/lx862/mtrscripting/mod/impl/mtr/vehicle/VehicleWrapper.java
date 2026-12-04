@@ -298,6 +298,11 @@ public class VehicleWrapper {
             this.turnbackPlatform = turnbackPlatform;
         }
 
+        @Override
+        public String toString() {
+            return "VehicleWrapper.Stop[name=" + this.name + ", distance=" + this.distance + ", dwellTimeMillis=" + this.dwellTimeMillis + ", turnbackPlatform=" + this.turnbackPlatform + "]";
+        }
+
         public static class RouteInterchange {
             public final int color;
             public final String name;
@@ -306,6 +311,11 @@ public class VehicleWrapper {
             public RouteInterchange(int color, String name) {
                 this.color = color;
                 this.name = name;
+            }
+
+            @Override
+            public String toString() {
+                return "VehicleWrapper.Stop.RouteInterchange[name=" + this.name + ", color=" + this.color + "]";
             }
         }
     }

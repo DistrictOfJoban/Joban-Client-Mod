@@ -7,14 +7,15 @@ import org.mtr.mapping.holder.ItemStack;
 
 public class ItemStackWrapper {
     private final ItemStack itemStack;
+    private final Identifier id;
 
     @ApiInternal
     public ItemStackWrapper(ItemStack itemStack) {
         this.itemStack = itemStack;
+        this.id = LoaderImpl.getIdFromItem(this.itemStack.getItem());
     }
 
     public String itemId() {
-        Identifier id = LoaderImpl.getIdFromItem(this.itemStack.getItem());
         return id.getNamespace() + ":" + id.getPath();
     }
 
@@ -28,5 +29,10 @@ public class ItemStackWrapper {
 
     public int count() {
         return this.itemStack.getCount();
+    }
+
+    @Override
+    public String toString() {
+        return "ItemStackWrapper[id=" + this.id + ", count=" + count() + "]";
     }
 }
