@@ -64,6 +64,7 @@ public class Events {
                     }
                 }
 
+                ModelManagerJS.hotReloadClearCache();
                 if(shouldReloadJCM) {
                     JCMScripting.reset();
                     JCMResourceManager.reload();

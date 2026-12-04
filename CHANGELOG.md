@@ -16,6 +16,7 @@ This release focuses on bug fixes and various scripting enhancements.
   - Overlapping translucent elements may cause depth sorting issue/render-order dependent, please use with care.
   - If a custom `renderType` is specified, ensure the `_TRANSLUCENT` variant is used.
 - Revise Scripting Restriction list, most scripts should be unaffected.
+- Hot-reload will now clear ModelManager cache, allowing model to be reloaded without trigger a full resource pack reload.
 - **Vehicle Scripting:**
   - Fix `isRendered()` and `isCarRendered()` sometimes returning false when onboard a train, even though it is rendered.
 - **Eyecandy Scripting:**

@@ -129,6 +129,11 @@ public class ModelManagerJS {
     }
 
     @ApiInternal
+    public static void hotReloadClearCache() {
+        rawModelCache.clear();
+    }
+
+    @ApiInternal
     public static void reset() {
         modelCache.values().forEach(ModelJS::close);
         modelCache.clear();
