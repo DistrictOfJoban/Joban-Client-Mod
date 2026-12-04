@@ -29,6 +29,14 @@ public class PlayerEntityWrapper extends EntityWrapper {
         return playerEntity.getDisplayName().getString();
     }
 
+    public float health() {
+        return playerEntity.getHealth();
+    }
+
+    public float maxHealth() {
+        return playerEntity.getMaxHealth();
+    }
+
     public boolean isSneaking() {
         return playerEntity.isSneaking();
     }
@@ -39,6 +47,10 @@ public class PlayerEntityWrapper extends EntityWrapper {
 
     public boolean isSwimming() {
         return playerEntity.isSwimming();
+    }
+
+    public boolean isInLava() {
+        return playerEntity.isInLava();
     }
 
     public boolean isHoldingItem(Identifier id) {

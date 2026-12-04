@@ -12,11 +12,13 @@ This release focuses on bug fixes and various scripting enhancements.
 
 ### Scripting
 - Add `QuadDrawCall.light()` for rendering the quad with a custom light value.
-- `Text.alpha()`, `Texture.alpha()` and `QuadDrawCall.alpha()` to specify the alpha color component.
+- Add `Text.alpha()`, `Texture.alpha()` and `QuadDrawCall.alpha()` to specify the alpha color component.
   - Overlapping translucent elements may cause depth sorting issue/render-order dependent, please use with care.
   - If a custom `renderType` is specified, ensure the `_TRANSLUCENT` variant is used.
-- Revise Scripting Restriction list, most scripts should be unaffected.
+- Add `EntityWrapper.isNoClip()`, `EntityWrapper.isDead()`, `EntityWrapper.ridingEntity()`, `PlayerEntityWrapper.health()` and `PlayerEntityWrapper.maxHealth()`
 - Hot-reload will now clear ModelManager cache, allowing model to be reloaded without trigger a full resource pack reload.
+- Revise Scripting Restriction list, most scripts should be unaffected.
+
 - **Vehicle Scripting:**
   - Fix `isRendered()` and `isCarRendered()` sometimes returning false when onboard a train, even though it is rendered.
 - **Eyecandy Scripting:**
