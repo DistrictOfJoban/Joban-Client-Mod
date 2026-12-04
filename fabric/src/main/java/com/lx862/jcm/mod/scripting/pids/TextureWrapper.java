@@ -4,6 +4,9 @@ import com.lx862.jcm.mod.render.RenderHelper;
 import com.lx862.mtrscripting.mod.util.JSUtil;
 import org.mtr.mapping.holder.Direction;
 import org.mtr.mapping.holder.Identifier;
+import org.mtr.mapping.holder.Vector3d;
+import org.mtr.mapping.holder.World;
+import org.mtr.mapping.mapper.GraphicsHolder;
 import org.mtr.mod.render.MainRenderer;
 import org.mtr.mod.render.QueuedRenderLayer;
 import org.mtr.mod.render.StoredMatrixTransformations;
@@ -92,12 +95,17 @@ public class TextureWrapper extends PIDSDrawCall<TextureWrapper> {
     }
 
     @Override
-    protected void drawTransformed(StoredMatrixTransformations storedMatrixTransformations, Direction facing, int light) {
+    public void enqueue(World world, StoredMatrixTransformations storedMatrixTransformations, Direction facing, int light) {
         MainRenderer.scheduleRender(this.textureId, false, this.renderType, (graphicsHolderNew, offset) -> {
-//          graphicsHolderNew.push(); // Applied with storedMatrixTransformations.transform
-            storedMatrixTransformations.transform(graphicsHolderNew, offset);
-            RenderHelper.drawTexture(graphicsHolderNew, 0, 0, 0, (float)this.w, (float)this.h, this.u1, this.v1, this.u2, this.v2, facing, this.color, this.naturalLight ? light : MAX_RENDER_LIGHT);
-            graphicsHolderNew.pop();
+            run(world, graphicsHolderNew, offset, storedMatrixTransformations, facing, light);
         });
+    }
+
+    @Override
+    public void run(World world, GraphicsHolder graphicsHolder, Vector3d offset, StoredMatrixTransformations storedMatrixTransformations, Direction facing, int light) {
+        //          graphicsHolderNew.push(); // Applied with storedMatrixTransformations.transform
+        storedMatrixTransformations.transform(graphicsHolder, offset);
+        RenderHelper.drawTexture(graphicsHolder, 0, 0, 0, (float)this.w, (float)this.h, this.u1, this.v1, this.u2, this.v2, facing, this.color, this.naturalLight ? light : MAX_RENDER_LIGHT);
+        graphicsHolder.pop();
     }
 }

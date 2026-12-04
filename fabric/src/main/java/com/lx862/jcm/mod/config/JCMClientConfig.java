@@ -18,6 +18,9 @@ public class JCMClientConfig extends ReflectiveConfig {
     @Comment("Reveal additional debug logs to aid troubleshooting")
     public final TrackedValue<Boolean> debugMode = value(false);
 
+    @Comment("Use Minecraft's Vanilla Font instead for JCM blocks")
+    public final TrackedValue<Boolean> useVanillaFont = value(false);
+
     @Comment("Config related to the scripting feature in JCM")
     public final Scripting scripting = new Scripting();
 

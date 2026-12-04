@@ -10,6 +10,7 @@ import com.lx862.jcm.mod.data.pids.preset.components.*;
 import com.lx862.jcm.mod.data.pids.preset.components.base.PIDSComponent;
 import com.lx862.jcm.mod.data.pids.preset.components.base.TextComponent;
 import com.lx862.jcm.mod.render.RenderHelper;
+import com.lx862.jcm.mod.render.text.BatchedTextRenderer;
 import com.lx862.jcm.mod.render.text.TextAlignment;
 import com.lx862.jcm.mod.data.pids.TextOverflowMode;
 import com.lx862.jcm.mod.data.pids.TextTranslationMode;
@@ -119,6 +120,7 @@ public class JsonPIDSPreset extends PIDSPresetBase {
             PIDSContext pidsContext = new PIDSContext(world, pos, be.getCustomMessages(), arrivals, tickDelta);
 
             // Texture
+            BatchedTextRenderer.beginBatch(graphicsHolderNew);
             graphicsHolderNew.push();
             for(PIDSComponent component : components) {
                 graphicsHolderNew.translate(0, 0, -0.02);
@@ -128,6 +130,7 @@ public class JsonPIDSPreset extends PIDSPresetBase {
             }
             graphicsHolderNew.pop();
             graphicsHolderNew.pop();
+            BatchedTextRenderer.endBatch();
         });
     }
 

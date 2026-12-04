@@ -1,5 +1,7 @@
 package com.lx862.mtrscripting.core.util.render;
 
+import com.lx862.jcm.mod.render.text.BatchedTextRenderer;
+import com.lx862.jcm.mod.scripting.pids.TextWrapper;
 import com.lx862.mtrscripting.core.annotation.ApiInternal;
 import com.lx862.mtrscripting.core.annotation.ValueNullable;
 import com.lx862.mtrscripting.core.util.Matrices;
@@ -7,6 +9,8 @@ import com.lx862.mtrscripting.core.util.model.DynamicModelHolderJS;
 import com.lx862.mtrscripting.core.util.model.ModelJS;
 import org.mtr.mapping.holder.Direction;
 import org.mtr.mapping.holder.World;
+import org.mtr.mod.render.MainRenderer;
+import org.mtr.mod.render.QueuedRenderLayer;
 import org.mtr.mod.render.StoredMatrixTransformations;
 
 import java.util.ArrayList;
@@ -51,9 +55,35 @@ public class ScriptRenderManager {
     @ApiInternal
     public void invoke(World world, StoredMatrixTransformations storedMatrixTransformations, Direction facing, int light) {
         List<RenderDrawCall<?>> drawCalls = new ArrayList<>(this.drawCalls);
+        List<RenderDrawCall<?>> batchedDrawCalls = new ArrayList<>();
 
         for(RenderDrawCall<?> drawCall : drawCalls) {
-            drawCall.run(world, storedMatrixTransformations.copy(), facing, light);
+            if(drawCall instanceof TextWrapper) {
+                TextWrapper textWrapper = (TextWrapper) drawCall;
+                if(textWrapper.getQueuedRenderType() == QueuedRenderLayer.TEXT) {
+                    batchedDrawCalls.add(textWrapper);
+                    continue;
+                }
+            }
+
+            StoredMatrixTransformations transform = storedMatrixTransformations.copy();
+            drawCall.setupTransform(world, transform, facing, light);
+            drawCall.enqueue(world, transform, facing, light);
+        }
+
+        /* Batched: Text */
+        if(!batchedDrawCalls.isEmpty()) {
+            MainRenderer.scheduleRender(QueuedRenderLayer.TEXT, ((graphicsHolder, offset) -> {
+                BatchedTextRenderer.beginBatch(graphicsHolder);
+                for(RenderDrawCall<?> drawCall : batchedDrawCalls) {
+                    StoredMatrixTransformations transform = storedMatrixTransformations.copy();
+                    graphicsHolder.push();
+                    drawCall.setupTransform(world, transform, facing, light);
+                    drawCall.run(world, graphicsHolder, offset, transform, facing, light);
+                    graphicsHolder.pop();
+                }
+                BatchedTextRenderer.endBatch();
+            }));
         }
     }
 

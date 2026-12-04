@@ -1,11 +1,9 @@
 package com.lx862.jcm.mod.scripting.pids;
 
+import com.lx862.jcm.mod.render.text.BatchedTextRenderer;
 import com.lx862.jcm.mod.util.TextUtil;
 import com.lx862.mtrscripting.mod.util.JSUtil;
-import org.mtr.mapping.holder.Direction;
-import org.mtr.mapping.holder.Identifier;
-import org.mtr.mapping.holder.MutableText;
-import org.mtr.mapping.holder.Style;
+import org.mtr.mapping.holder.*;
 import org.mtr.mapping.mapper.GraphicsHolder;
 import org.mtr.mapping.mapper.TextHelper;
 import org.mtr.mod.Init;
@@ -167,6 +165,10 @@ public class TextWrapper extends PIDSDrawCall<TextWrapper> {
         return this;
     }
 
+    public QueuedRenderLayer getQueuedRenderType() {
+        return this.renderType;
+    }
+
     public int measureWidth() {
         if(textContent == null) throw new IllegalStateException("Text is not set!");
         return GraphicsHolder.getTextWidth(getFormattedText(textContent));
@@ -178,64 +180,69 @@ public class TextWrapper extends PIDSDrawCall<TextWrapper> {
     }
 
     @Override
-    protected void drawTransformed(StoredMatrixTransformations storedMatrixTransformations, Direction facing, int light) {
-        final int textLight = this.naturalLight ? light : MAX_RENDER_LIGHT;
+    public void enqueue(World world, StoredMatrixTransformations storedMatrixTransformations, Direction facing, int light) {
         MainRenderer.scheduleRender(this.renderType, (graphicsHolderNew, offset) -> {
-//          graphicsHolderNew.push(); // Applied with storedMatrixTransformations.transform
-            storedMatrixTransformations.transform(graphicsHolderNew, offset);
-            graphicsHolderNew.scale((float)this.scale, (float)this.scale, (float)this.scale);
-
-            List<MutableText> texts = new ArrayList<>();
-            final MutableText originalText = getFormattedText(textContent);
-
-            int actualW = GraphicsHolder.getTextWidth(originalText);
-            int actualH = 9;
-
-            if(this.overflowMode == 1) { // Stretch XY
-                if(actualW > this.w) {
-                    graphicsHolderNew.scale((float)(this.w / actualW), 1, 1);
-                }
-                if(actualH > this.h) {
-                    graphicsHolderNew.scale(1, (float)(this.h / actualH), 1);
-                }
-            } else if(this.overflowMode == 2) { // Scale XY
-                double minScale = Math.min(actualW > this.w ? this.w / actualW : 1, actualH > this.h ? this.h / actualH : 1);
-                graphicsHolderNew.translate(0, (this.h - (actualH * minScale)) / 2, 0); // Center it vertically
-                graphicsHolderNew.scale((float)minScale, (float)minScale, 0);
-            }
-
-            if(this.overflowMode == 3) { // Wrap Text
-                StringBuilder curLine = new StringBuilder();
-                int wSoFar = 0;
-                for(int i = 0; i < this.textContent.length(); i++) {
-                    char c = this.textContent.charAt(i);
-                    wSoFar += GraphicsHolder.getTextWidth(String.valueOf(c));
-                    if(wSoFar > this.w) {
-                        texts.add(getFormattedText(curLine.toString()));
-                        curLine = new StringBuilder(String.valueOf(c));
-                        wSoFar = 0;
-                    } else {
-                        curLine.append(c);
-                    }
-                }
-                if(!curLine.isEmpty()) {
-                    texts.add(getFormattedText(curLine.toString()));
-                }
-            } else {
-                texts.add(getFormattedText(this.textContent));
-            }
-
-            if(this.overflowMode == 4 && actualW > this.w) { // Marquee
-                drawMarqueeText(graphicsHolderNew, texts.get(0).getString(), this.color, this.shadow, textLight, this.marqueeDurationOverride, this.marqueeProgressOverride);
-            } else {
-                int i = 0;
-                for(MutableText text : texts) {
-                    drawText(graphicsHolderNew, text, (int)(i*(9*this.lineHeight)), this.color, this.shadow, textLight);
-                    i++;
-                }
-            }
-            graphicsHolderNew.pop();
+            run(world, graphicsHolderNew, offset, storedMatrixTransformations, facing, light);
         });
+    }
+
+    @Override
+    public void run(World world, GraphicsHolder graphicsHolder, Vector3d offset, StoredMatrixTransformations storedMatrixTransformations, Direction facing, int light) {
+        final int textLight = this.naturalLight ? light : MAX_RENDER_LIGHT;
+//      graphicsHolder.push(); // Applied with storedMatrixTransformations.transform
+        storedMatrixTransformations.transform(graphicsHolder, offset);
+        graphicsHolder.scale((float)this.scale, (float)this.scale, (float)this.scale);
+
+        List<MutableText> texts = new ArrayList<>();
+        final MutableText originalText = getFormattedText(textContent);
+
+        int actualW = GraphicsHolder.getTextWidth(originalText);
+        int actualH = 9;
+
+        if(this.overflowMode == 1) { // Stretch XY
+            if(actualW > this.w) {
+                graphicsHolder.scale((float)(this.w / actualW), 1, 1);
+            }
+            if(actualH > this.h) {
+                graphicsHolder.scale(1, (float)(this.h / actualH), 1);
+            }
+        } else if(this.overflowMode == 2) { // Scale XY
+            double minScale = Math.min(actualW > this.w ? this.w / actualW : 1, actualH > this.h ? this.h / actualH : 1);
+            graphicsHolder.translate(0, (this.h - (actualH * minScale)) / 2, 0); // Center it vertically
+            graphicsHolder.scale((float)minScale, (float)minScale, 0);
+        }
+
+        if(this.overflowMode == 3) { // Wrap Text
+            StringBuilder curLine = new StringBuilder();
+            int wSoFar = 0;
+            for(int i = 0; i < this.textContent.length(); i++) {
+                char c = this.textContent.charAt(i);
+                wSoFar += GraphicsHolder.getTextWidth(String.valueOf(c));
+                if(wSoFar > this.w) {
+                    texts.add(getFormattedText(curLine.toString()));
+                    curLine = new StringBuilder(String.valueOf(c));
+                    wSoFar = 0;
+                } else {
+                    curLine.append(c);
+                }
+            }
+            if(!curLine.isEmpty()) {
+                texts.add(getFormattedText(curLine.toString()));
+            }
+        } else {
+            texts.add(getFormattedText(this.textContent));
+        }
+
+        if(this.overflowMode == 4 && actualW > this.w) { // Marquee
+            drawMarqueeText(graphicsHolder, texts.get(0).getString(), this.color, this.shadow, textLight, this.marqueeDurationOverride, this.marqueeProgressOverride);
+        } else {
+            int i = 0;
+            for(MutableText text : texts) {
+                drawText(graphicsHolder, text, (int)(i*(9*this.lineHeight)), this.color, this.shadow, textLight);
+                i++;
+            }
+        }
+        graphicsHolder.pop();
     }
 
     private void drawText(GraphicsHolder graphicsHolder, MutableText text, int y, int color, boolean shadow, int light) {
@@ -247,12 +254,7 @@ public class TextWrapper extends PIDSDrawCall<TextWrapper> {
             startX -= totalW;
         }
 
-        graphicsHolder.push();
-        // HACK: Flip it so text shadow would render behind instead of in-front.
-        // To be investigated to why this happens by default.
-        graphicsHolder.scale(1, 1, -1);
-        graphicsHolder.drawText(text, startX, y, color, shadow, light);
-        graphicsHolder.pop();
+        drawText(graphicsHolder, text, startX, y, color, shadow, light);
     }
 
     private void drawMarqueeText(GraphicsHolder graphicsHolder, String str, int color, boolean shadow, int light, double durationOverride, double progressOverride) {
@@ -279,12 +281,25 @@ public class TextWrapper extends PIDSDrawCall<TextWrapper> {
             if(wSoFar >= 0 && wSoFar <= this.w) {
                 graphicsHolder.push();
                 graphicsHolder.translate(wSoFar, 0, 0);
-                graphicsHolder.drawText(tx, 0, 0, color, shadow, light);
+                drawText(graphicsHolder, tx, 0, 0, color, shadow, light);
                 graphicsHolder.pop();
             }
 
             wSoFar += textWidths[i];
         }
+    }
+
+    private static void drawText(GraphicsHolder graphicsHolder, MutableText text, int x, int y, int color, boolean shadow, int light) {
+        graphicsHolder.push();
+        // HACK: Flip it so text shadow would render behind instead of in-front.
+        // To be investigated to why this happens by default.
+        graphicsHolder.scale(1, 1, -1);
+        if(BatchedTextRenderer.batchable()) {
+            BatchedTextRenderer.drawText(text, x, y, color, shadow, light);
+        } else {
+            graphicsHolder.drawText(text, x, y, color, shadow, light);
+        }
+        graphicsHolder.pop();
     }
 
     private MutableText getFormattedText(String str) {

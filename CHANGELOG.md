@@ -3,10 +3,13 @@
 This release focuses on bug fixes and various scripting enhancements.
 
 ## General
+- JCM's "Vanilla Text" toggle is now moved to its individual settings instead of respecting MTR's "Use MTR Font" options.
+  - It is enabled by default to ensure scripted content is displayed as intended by the author. You may turn it off as an alternative stylistic choice.
 - Fix typing an alphabet into a numeric GUI text field could crash the client
 - Fix inappropriately configured Sound Looper could repeatedly crash the server
 - Fix Fare Saver's "Prefix"/"Currency" feature not working.
 - Fix inconsistent behavior and bugs on Forge version, as compared to Fabric.
+- Misc performance improvements
 
 ## Technical
 
@@ -21,8 +24,6 @@ This release focuses on bug fixes and various scripting enhancements.
 
 - **Vehicle Scripting:**
   - Fix `isRendered()` and `isCarRendered()` sometimes returning false when onboard a train, even though it is rendered.
-- **Eyecandy Scripting:**
-  - Fix`EyecandyWrapper.isCrosshairTarget()` not returning a consistent value with vanilla in adventure mode.
 - **PIDS Scripting:**
   - Fix `Text.shadowed()` having the shadow rendered in-front of the text instead of behind.
 - **Lift Scripting**

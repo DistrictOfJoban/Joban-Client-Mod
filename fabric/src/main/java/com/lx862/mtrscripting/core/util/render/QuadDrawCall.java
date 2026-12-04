@@ -3,6 +3,7 @@ package com.lx862.mtrscripting.core.util.render;
 import com.lx862.jcm.mod.render.RenderHelper;
 import com.lx862.mtrscripting.core.util.ScriptVector3f;
 import org.mtr.mapping.holder.*;
+import org.mtr.mapping.mapper.GraphicsHolder;
 import org.mtr.mod.Init;
 import org.mtr.mod.data.IGui;
 import org.mtr.mod.render.MainRenderer;
@@ -134,39 +135,42 @@ public class QuadDrawCall extends RenderDrawCall<QuadDrawCall> {
     }
 
     @Override
-    public void run(World world, StoredMatrixTransformations storedMatrixTransformations, Direction facing, int light) {
-        super.run(world, storedMatrixTransformations, facing, light);
-
+    public void enqueue(World world, StoredMatrixTransformations storedMatrixTransformations, Direction facing, int light) {
         MainRenderer.scheduleRender(renderType, (graphicsHolderNew, offset) -> {
-            graphicsHolderNew.createVertexConsumer(getRenderType(textureId));
-            storedMatrixTransformations.transform(graphicsHolderNew, offset);
-            graphicsHolderNew.rotateXDegrees(-180);
-
-            boolean renderTypeIsInterior = this.renderType == QueuedRenderLayer.INTERIOR || this.renderType == QueuedRenderLayer.INTERIOR_TRANSLUCENT;
-
-            graphicsHolderNew.drawTextureInWorld(
-                    quadDefinition.x2,
-                    quadDefinition.y2,
-                    quadDefinition.z2,
-                    quadDefinition.x3,
-                    quadDefinition.y3,
-                    quadDefinition.z3,
-                    quadDefinition.x4,
-                    quadDefinition.y4,
-                    quadDefinition.z4,
-                    quadDefinition.x1,
-                    quadDefinition.y1,
-                    quadDefinition.z1,
-                    u1,
-                    v1,
-                    u2,
-                    v2,
-                    this.normalOverride != null ? this.normalOverride : facing,
-                    RenderHelper.ARGB_BLACK + this.color,
-                    this.lightOverride != -1 ? this.lightOverride : renderTypeIsInterior ? IGui.MAX_LIGHT_INTERIOR : light
-            );
-            graphicsHolderNew.pop();
+            run(world, graphicsHolderNew, offset, storedMatrixTransformations, facing, light);
         });
+    }
+
+    @Override
+    public void run(World world, GraphicsHolder graphicsHolder, Vector3d offset, StoredMatrixTransformations storedMatrixTransformations, Direction facing, int light) {
+        storedMatrixTransformations.transform(graphicsHolder, offset);
+        graphicsHolder.createVertexConsumer(getRenderType(textureId));
+        graphicsHolder.rotateXDegrees(-180);
+
+        boolean renderTypeIsInterior = this.renderType == QueuedRenderLayer.INTERIOR || this.renderType == QueuedRenderLayer.INTERIOR_TRANSLUCENT;
+
+        graphicsHolder.drawTextureInWorld(
+                quadDefinition.x2,
+                quadDefinition.y2,
+                quadDefinition.z2,
+                quadDefinition.x3,
+                quadDefinition.y3,
+                quadDefinition.z3,
+                quadDefinition.x4,
+                quadDefinition.y4,
+                quadDefinition.z4,
+                quadDefinition.x1,
+                quadDefinition.y1,
+                quadDefinition.z1,
+                u1,
+                v1,
+                u2,
+                v2,
+                this.normalOverride != null ? this.normalOverride : facing,
+                RenderHelper.ARGB_BLACK + this.color,
+                this.lightOverride != -1 ? this.lightOverride : renderTypeIsInterior ? IGui.MAX_LIGHT_INTERIOR : light
+        );
+        graphicsHolder.pop();
     }
 
     private RenderLayer getRenderType(Identifier textureId) {

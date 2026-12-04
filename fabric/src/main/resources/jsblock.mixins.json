@@ -8,7 +8,9 @@
     "TicketSystemMixin",
     "mtrpatch.BlockExtensionMixin",
     "mtrpatch.BlockPoleCheckBaseMixin",
-    "mtrpatch.BlockRailwaySignPoleMixin"
+    "mtrpatch.BlockRailwaySignPoleMixin",
+    "mtrpatch.GraphicsHolderAccessorMixin",
+    "mtrpatch.RenderPIDSMixin"
   ],
   "client": [
     "mtrpatch.CachedResourceAccessorMixin",

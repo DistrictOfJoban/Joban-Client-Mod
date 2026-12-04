@@ -50,19 +50,14 @@ public abstract class PIDSDrawCall<T extends PIDSDrawCall<?>> extends RenderDraw
     }
 
     @Override
-    public void run(World world, StoredMatrixTransformations storedMatrixTransformations, Direction facing, int light) {
-        super.run(world, storedMatrixTransformations, facing, light);
-
+    public void setupTransform(World world, StoredMatrixTransformations storedMatrixTransformations, Direction facing, int light) {
+        super.setupTransform(world, storedMatrixTransformations, facing, light);
         storedMatrixTransformations.add(graphicsHolder1 -> {
             graphicsHolder1.scale(PIDSPresetBase.BASE_SCALE, PIDSPresetBase.BASE_SCALE, PIDSPresetBase.BASE_SCALE);
             graphicsHolder1.translate(this.x, this.y, 0);
         });
-        drawTransformed(storedMatrixTransformations, facing, light);
     }
 
     @ApiInternal
     public abstract void validate();
-
-    @ApiInternal
-    protected abstract void drawTransformed(StoredMatrixTransformations storedMatrixTransformations, Direction facing, int light);
 }

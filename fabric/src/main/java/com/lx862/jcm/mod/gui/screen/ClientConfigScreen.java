@@ -38,6 +38,7 @@ public class ClientConfigScreen extends TitledScreen implements GuiHelper {
     private final WidgetSet bottomRowWidget;
     private final CheckboxWidgetExtension disableRenderingButton;
     private final CheckboxWidgetExtension disableRailRenderingButton;
+    private final CheckboxWidgetExtension useVanillaFontCheckbox;
     private final CheckboxWidgetExtension hideRidingVehicleButton;
     private final CheckboxWidgetExtension allowCameraLoweringButton;
     private final CheckboxWidgetExtension debugModeButton;
@@ -57,6 +58,7 @@ public class ClientConfigScreen extends TitledScreen implements GuiHelper {
 
         this.disableRenderingButton = checkboxForConfig(JCMClientConfig.INSTANCE.disableRendering);
         this.disableRailRenderingButton = checkboxForConfig(JCMClientConfig.INSTANCE.mtrPatch.disableRailRendering);
+        this.useVanillaFontCheckbox = checkboxForConfig(JCMClientConfig.INSTANCE.useVanillaFont);
         this.hideRidingVehicleButton = checkboxForConfig(JCMClientConfig.INSTANCE.mtrPatch.hideRidingVehicle);
         this.allowCameraLoweringButton = checkboxForConfig(JCMClientConfig.INSTANCE.mtrPatch.allowCameraLowering);
         this.debugModeButton = checkboxForConfig(JCMClientConfig.INSTANCE.debugMode);
@@ -136,6 +138,7 @@ public class ClientConfigScreen extends TitledScreen implements GuiHelper {
         listViewWidget.add(TextUtil.translatable(TextCategory.GUI, "config.listview.title.disable_rendering"), new MappedWidget(disableRenderingButton));
         listViewWidget.add(TextUtil.translatable(TextCategory.GUI, "config.listview.title.disable_rail_rendering"), new MappedWidget(disableRailRenderingButton));
         listViewWidget.add(TextUtil.translatable(TextCategory.GUI, "config.listview.title.hide_riding_vehicle"), new MappedWidget(hideRidingVehicleButton));
+        listViewWidget.add(TextUtil.translatable(TextCategory.GUI, "config.listview.title.use_vanilla_font"), new MappedWidget(useVanillaFontCheckbox));
         listViewWidget.add(TextUtil.translatable(TextCategory.GUI, "config.listview.title.allow_camera_lowering"), new MappedWidget(allowCameraLoweringButton));
 
         // Debug

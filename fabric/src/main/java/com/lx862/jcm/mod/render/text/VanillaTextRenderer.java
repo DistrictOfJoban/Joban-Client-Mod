@@ -17,6 +17,10 @@ public class VanillaTextRenderer implements RenderHelper {
         int textWidth = GraphicsHolder.getTextWidth(text);
         double finalX = textAlignment.getX(x, textWidth);
 
-        graphicsHolder.drawText(text, (int)finalX, (int)y, textColor, false, MAX_RENDER_LIGHT);
+        if(BatchedTextRenderer.batchable()) {
+            BatchedTextRenderer.drawText(text, (int)finalX, (int)y, textColor, false, MAX_RENDER_LIGHT);
+        } else {
+            graphicsHolder.drawText(text, (int)finalX, (int)y, textColor, false, MAX_RENDER_LIGHT);
+        }
     }
 }

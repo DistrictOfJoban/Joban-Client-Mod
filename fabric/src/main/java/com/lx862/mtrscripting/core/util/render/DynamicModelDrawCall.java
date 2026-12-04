@@ -22,8 +22,7 @@ public class DynamicModelDrawCall extends RenderDrawCall<DynamicModelDrawCall> {
     }
 
     @Override
-    public void run(World world, StoredMatrixTransformations storedMatrixTransformations, Direction facing, int light) {
-        super.run(world, storedMatrixTransformations, facing, light);
+    public void enqueue(World world, StoredMatrixTransformations storedMatrixTransformations, Direction facing, int light) {
         if(this.dynamicModelHolder.getUploadedModel() != null) {
             this.dynamicModelHolder.getUploadedModel().draw(storedMatrixTransformations, light);
         }

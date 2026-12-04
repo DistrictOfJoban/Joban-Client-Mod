@@ -30,8 +30,7 @@ public class ModelDrawCall extends RenderDrawCall<ModelDrawCall> {
     }
 
     @Override
-    public void run(World world, StoredMatrixTransformations storedMatrixTransformations, Direction facing, int lightCoord) {
-        super.run(world, storedMatrixTransformations, facing, lightCoord);
+    public void enqueue(World world, StoredMatrixTransformations storedMatrixTransformations, Direction facing, int lightCoord) {
         this.model.draw(storedMatrixTransformations, hasCustomLight ? this.lightCoord : lightCoord);
     }
 
