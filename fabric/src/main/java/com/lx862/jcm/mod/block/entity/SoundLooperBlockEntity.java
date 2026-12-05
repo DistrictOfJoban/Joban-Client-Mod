@@ -28,12 +28,22 @@ public class SoundLooperBlockEntity extends JCMBlockEntityBase {
         super.readCompoundTag(compoundTag);
         this.repeatTick = compoundTag.getInt("repeat_tick");
         this.soundID = compoundTag.getString("sound_id");
-        this.soundCategory = compoundTag.getInt("sound_category");
+        this.soundCategory = clampSoundCategory(compoundTag.getInt("sound_category"));
         this.volume = compoundTag.getFloat("volume");
         this.needRedstone = compoundTag.getBoolean("need_redstone");
         this.limitRange = compoundTag.getBoolean("limit_range");
         this.corner1 = BlockPos.fromLong(compoundTag.getLong("pos_1"));
         this.corner2 = BlockPos.fromLong(compoundTag.getLong("pos_2"));
+    }
+
+    /**
+     * {@code sound_category} can arrive from world NBT (schematics, edited
+     * saves, older builds) or from a client-controlled update packet with a
+     * value outside 0..SOURCE_LIST.length-1 — indexing SOURCE_LIST with such
+     * a value crashes the server tick loop, so clamp at every entry point.
+     */
+    public static int clampSoundCategory(int category) {
+        return category < 0 || category >= SOURCE_LIST.length ? 0 : category;
     }
 
     @Override
@@ -51,6 +61,10 @@ public class SoundLooperBlockEntity extends JCMBlockEntityBase {
 
     @Override
     public void blockEntityTick() {
+        /* Mute guard: a zero or negative volume means nothing to play, so skip
+           the whole tick — also prevents the division by a zero fadeToZeroDist
+           below when volume is exactly 0. */
+        if (volume <= 0) return;
         World world = getWorld2();
 
         if(repeatTick > 0 && !soundID.isEmpty() && world != null && !world.isClient() && JCMServerStats.getGameTick() % repeatTick == 0) {
@@ -63,7 +77,7 @@ public class SoundLooperBlockEntity extends JCMBlockEntityBase {
             boolean emittingRedstonePower = bl1 || bl2 || bl3 || bl4 || bl5 || bl6;
             if(needRedstone && !emittingRedstonePower) return;
 
-            final SoundCategory category = SOURCE_LIST[soundCategory];
+            final SoundCategory category = SOURCE_LIST[getSoundCategory()];
             final Identifier identifier;
             try {
                 identifier = new Identifier(soundID);
@@ -141,7 +155,7 @@ public class SoundLooperBlockEntity extends JCMBlockEntityBase {
     public void setData(String soundId, int soundCategory, int interval, float volume, boolean needRedstone, boolean limitRange, BlockPos corner1, BlockPos corner2) {
         this.soundID = soundId;
         this.repeatTick = interval;
-        this.soundCategory = soundCategory < 0 || soundCategory >= SOURCE_LIST.length ? 0 : soundCategory;
+        this.soundCategory = clampSoundCategory(soundCategory);
         this.volume = volume;
         this.needRedstone = needRedstone;
         this.corner1 = corner1;

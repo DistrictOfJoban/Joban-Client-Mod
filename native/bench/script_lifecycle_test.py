@@ -92,11 +92,16 @@ public class ImporterTopLevel implements Scriptable {
     public void put(String name, Scriptable start, Object value) { values.put(name, value); }
     public void delete(String name) { values.remove(name); }
 }''',
+    'com/lx862/mtrscripting/lib/org/mozilla/javascript/ContextFactory.java': '''package com.lx862.mtrscripting.lib.org.mozilla.javascript;
+public class ContextFactory {}''',
     'com/lx862/mtrscripting/lib/org/mozilla/javascript/Context.java': '''package com.lx862.mtrscripting.lib.org.mozilla.javascript;
 import java.util.ArrayDeque;
 public class Context {
     public static final int VERSION_ES6 = 200;
     private static final ThreadLocal<ArrayDeque<Context>> STACK = ThreadLocal.withInitial(ArrayDeque::new);
+    public Context() { }
+    public Context(ContextFactory factory) { }   /* MTRRhinoContext's super() */
+    public void setInstructionObserverThreshold(int threshold) { }
     public static Context enter() { Context value = new Context(); STACK.get().push(value); return value; }
     public static void exit() {
         if (STACK.get().isEmpty()) throw new IllegalStateException("unbalanced Context.exit");
@@ -158,6 +163,7 @@ def main():
         'com/lx862/mtrscripting/core/ScriptInstanceManager.java',
         'com/lx862/mtrscripting/core/util/TimingJS.java',
         'com/lx862/mtrscripting/core/rhinojs/MTRRhinoClassShutter.java',
+        'com/lx862/mtrscripting/core/rhinojs/MTRRhinoContext.java',
         'com/lx862/mtrscripting/core/rhinojs/RhinoParsedScript.java',
     ]]
     sources.append(repo / 'native/bench/java/ScriptLifecycleTest.java')

@@ -4,12 +4,24 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 if(MSVC)
   set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
-  add_compile_options(/utf-8 /O2 /EHsc /W3)
+  # /O2 is MSVC's highest optimisation level. Keep it Release-only: an
+  # unconditional /O2 conflicts with Debug's /RTC runtime checks and
+  # disables the assert() guards the host-boundary code relies on.
+  add_compile_options(/utf-8 /EHsc /W3
+      $<$<CONFIG:Release>:/O2>
+      $<$<CONFIG:Release>:/DNDEBUG>)
 else()
-  add_compile_options(-O2)
-  # Warnings (not errors) for GCC/Clang — MSVC had /W3, the POSIX side had
-  # nothing, so host-boundary and bounds-check regressions compiled silently.
-  add_compile_options(-Wall -Wextra)
+  # Release-only optimisation. Measured with native/bench/gfx2d_bench.cpp on
+  # GCC 15.2 (x86_64): -O3 is ~17% faster than -O2 by the geometric mean of
+  # the seven primitives; changing the language standard (C++17/20/23/26)
+  # made no consistent difference. So C++17 stays — it is the one standard
+  # every one of the eight CI toolchains supports — and the optimisation
+  # level is what delivers the runtime win. Debug keeps assert() active.
+  # -march=native / LTO are deliberately NOT used: the bridges ship as
+  # binaries that must run on every user's CPU.
+  add_compile_options(-Wall -Wextra
+      $<$<CONFIG:Release>:-O3>
+      $<$<CONFIG:Release>:-DNDEBUG>)
   if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     add_compile_options(-fno-gnu-unique)
   endif()
@@ -42,6 +54,9 @@ mtr_add_script(eyecandy_signal examples/eyecandy_signal.cpp)
 mtr_add_script(lift_indicator examples/lift_indicator.cpp)
 # ABI 17: script-driven door animation (vehicle script + "door_animation_type").
 mtr_add_script(door_animation examples/door_animation.cpp)
+# psd_glass used to ship in the SDK zip WITHOUT ever being compiled or tested,
+# which let its snprintf truncation overflow survive. Build it like the others.
+mtr_add_script(psd_glass examples/psd_glass.cpp)
 # The bridge is JDK-FREE since layout v2 (no jni.h, no JNI exports): it is
 # driven either by the plain-C jcm_* FFM surface (Java 22+ downcalls) or by
 # the background poller thread that finds the shared region through the

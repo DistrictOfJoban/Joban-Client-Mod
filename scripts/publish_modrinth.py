@@ -24,13 +24,13 @@ import urllib.request
 import uuid
 
 
-# The 2.3.0-1.0.2 release is aggregate: it carries BOTH MTR lines' jars
+# The 2.3.0-1.0.4 release is aggregate: it carries BOTH MTR lines' jars
 # (mtr4.0.x from main + mtr4.1.x from port/mtr-4.1.0) under ONE release tag.
 # The tag carries no MTR suffix; the jar filenames do. This publisher covers
 # the mtr4.0.x line; the sibling mtr4.1.x jars are skipped by name (see
 # SIBLING_LINE_JAR).
-VERSION = "2.3.0-1.0.2-mtr4.0.x"
-TAG = "v2.3.0-1.0.2"
+VERSION = "2.3.0-1.0.4-mtr4.0.x"
+TAG = "v2.3.0-1.0.4"
 # Jars of the other MTR line in the same aggregate release: present in the
 # release / download dir, but not this publisher's business.
 SIBLING_LINE_JAR = re.compile(r"^JCM-Yanyang-(?:fabric|neoforge)-.*-mtr4\.1\.x\+.*\.jar$")

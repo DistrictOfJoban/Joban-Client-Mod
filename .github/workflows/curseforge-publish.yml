@@ -6,7 +6,7 @@ on:
       publish-tag:
         type: string
         required: true
-        description: GitHub release version without the v prefix
+        description: Aggregate GitHub release version without the v prefix (e.g. 2.3.0-1.0.4; no -mtr4.0.x suffix)
       release-type:
         type: choice
         required: true
@@ -63,7 +63,10 @@ jobs:
       - name: Download the verified GitHub Release jar
         env:
           GH_TOKEN: ${{ github.token }}
-          FILE_NAME: JCM-Yanyang-${{ matrix.loader }}-${{ inputs.publish-tag }}+${{ matrix.minecraft }}.jar
+          # publish-tag is the AGGREGATE tag (no MTR-line suffix); jar names do
+          # carry the line suffix. Using the same value for both made every one
+          # of the 12 matrix legs fail to find the asset.
+          FILE_NAME: JCM-Yanyang-${{ matrix.loader }}-${{ inputs.publish-tag }}-mtr4.0.x+${{ matrix.minecraft }}.jar
           RELEASE_TAG: v${{ inputs.publish-tag }}
         run: |
           set -euo pipefail
@@ -79,7 +82,7 @@ jobs:
         with:
           curseforge-id: 1736483
           curseforge-token: ${{ secrets.CURSEFORGE_PAT }}
-          files: dist/JCM-Yanyang-${{ matrix.loader }}-${{ inputs.publish-tag }}+${{ matrix.minecraft }}.jar
+          files: dist/JCM-Yanyang-${{ matrix.loader }}-${{ inputs.publish-tag }}-mtr4.0.x+${{ matrix.minecraft }}.jar
           name: '[${{ matrix.loader }} ${{ matrix.minecraft }}] v${{ inputs.publish-tag }}'
           version: v${{ inputs.publish-tag }}+${{ matrix.minecraft }}
           version-type: ${{ inputs.release-type }}

@@ -323,6 +323,13 @@ public class VehicleWrapper {
                 stopsData.routeToRun.add(route.getId());
 
                 List<SimplifiedRoutePlatform> routePlatforms = route.getPlatforms();
+                /* A SimplifiedRoute can be synced to the client with an empty
+                   platform list (route being edited server-side while a vehicle
+                   still references it). The full-data path skips such routes
+                   (VehicleDataCache); the limited path must too — indexing
+                   get(size-1) below threw IndexOutOfBoundsException on the
+                   render thread and crashed the client. */
+                if(routePlatforms.isEmpty()) continue;
                 List<Stop> routeStops = new ArrayList<>();
                 Station destinationStation = MinecraftClientData.getInstance().stationIdMap.get(routePlatforms.get(routePlatforms.size()-1).getStationId());
 

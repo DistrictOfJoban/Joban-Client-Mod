@@ -8,7 +8,7 @@ on:
         description: Existing GitHub release tag (no rebuild)
         type: string
         required: true
-        default: v2.3.0-1.0.2
+        default: v2.3.0-1.0.4
       project-id:
         description: Modrinth project ID
         type: string
@@ -50,7 +50,7 @@ jobs:
           mkdir -p modrinth-release/jars
           TAG_PATH=$(jq -rn --arg tag "$TAG" '$tag | @uri')
           gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG_PATH" > modrinth-release/release.json
-          # 2.3.0-1.0.2 is an aggregate release (both MTR lines under one
+          # The aggregate release carries BOTH MTR lines under one tag;
           # tag); this publisher covers the mtr4.0.x line's twelve jars.
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern 'JCM-Yanyang-*-mtr4.0.x+*.jar' --dir modrinth-release/jars
       - name: Verify and publish Modrinth versions

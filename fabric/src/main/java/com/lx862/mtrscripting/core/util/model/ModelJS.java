@@ -109,8 +109,16 @@ public class ModelJS {
        the original stays untouched and shared. Cached single-entry:
        scripts draw a given model with one steady style, and a style change
        rebuilds once. */
-    private volatile int tintedKey;
-    private volatile ModelJS tintedCache;
+    /* Yanyang: the tint AND the translucent pass are both part of the
+       variant identity. Folding the flag into the ARGB word as 0x100 was a
+       no-op for colours whose bit 8 is already set and collided for colours
+       whose bit 8 is clear — the cache could hand back a variant built for
+       the wrong shader pass. A single slot also rebuilt on every draw when a
+       script alternated styles, leaking the dropped variant's GPU buffers.
+       Key by the full (ARGB, translucent) pair and keep a small bounded set. */
+    private final java.util.concurrent.ConcurrentHashMap<Long, ModelJS> tintedVariants =
+            new java.util.concurrent.ConcurrentHashMap<>();
+    private static final int MAX_TINTED_VARIANTS = 8;
     private static final int TINT_NONE = 0;
 
     /** Draws with an ARGB tint (0 = untinted) and/or the translucent
@@ -124,9 +132,9 @@ public class ModelJS {
         }
         final int argb = colorARGB == TINT_NONE ? 0xFFFFFFFF : colorARGB;
         if (!translucent && (argb >>> 24) < 0xFF) translucent = true;
-        final int key = argb | (translucent ? 0x100 : 0);
-        ModelJS variant = tintedCache;
-        if (variant == null || tintedKey != key) {
+        final long key = ((long) argb & 0xFFFFFFFFL) | (translucent ? (1L << 32) : 0L);
+        ModelJS variant = tintedVariants.get(key);
+        if (variant == null) {
             variant = buildTintedVariant(argb, translucent);
             if (variant == null) {
                 /* Shader/material copy failed (headless, odd part shape) —
@@ -134,8 +142,9 @@ public class ModelJS {
                 draw(storedMatrixTransformations, light);
                 return;
             }
-            tintedCache = variant;
-            tintedKey = key;
+            if (tintedVariants.size() >= MAX_TINTED_VARIANTS) tintedVariants.clear();
+            final ModelJS raced = tintedVariants.putIfAbsent(key, variant);
+            if (raced != null) variant = raced;
         }
         variant.draw(storedMatrixTransformations, light);
     }
