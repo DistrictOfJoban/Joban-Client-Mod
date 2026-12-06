@@ -1,5 +1,9 @@
 # 更新日志 / Changelog
 
+## 2.3.0-1.0.7-mtr4.0.x 系列（与 port/mtr-4.1.0 的 mtr4.1.x 系列同一 Release：v2.3.0-1.0.7）
+
+- **本系列（mtr4.0.x / MTR 4.0.5 / 1.17.1–1.20.4）无任何代码变更**，仅为与 mtr4.1.x 系列保持同一 Release 与同一版本号而重新构建。1.0.7 修复的启动崩溃只存在于 mtr4.1.x 系列：本线的 `DoorBlockChangeMixin` 走 yarn 映射（`setBlockState(net/minecraft/util/math/BlockPos;...II)Z`）且不经过 Sinytra Connector，选择器按描述符精确命中，不会出现下述重载误解析；本线的 mixin 配置也一直是 `JAVA_17`。
+
 ## 2.3.0-1.0.6-mtr4.0.x 系列（与 port/mtr-4.1.0 的 mtr4.1.x 系列同一 Release：v2.3.0-1.0.6）
 
 - **本系列（mtr4.0.x / MTR 4.0.5 / 1.17.1–1.20.4）无任何代码变更**，仅为与 mtr4.1.x 系列保持同一 Release 与同一版本号而重新构建。1.0.6 修复的三项问题都只存在于 mtr4.1.x 系列：① `CeilingAttachedDirectionalBlock` 在 4.1 映射层用 `getNearestLookingDirection()` 直接设置水平朝向属性（4.0.x 用 `getPlayerFacing()`，恒为水平四向）；② `CustomResourceLoaderMixin` 的 TAIL 注入在 Sinytra Connector 下失效（4.0.x 不经过 Connector）；③ `RenderDRLAPGDoor` 的 APG 纹理路径在 4.0.x 一直指向正确的 `psdapg/drlapg/apg_door_*`。另外 mixin 配置的 `compatibilityLevel` 在 4.0.x 与 release 17 字节码匹配，无需改动。

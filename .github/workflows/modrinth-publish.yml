@@ -8,7 +8,7 @@ on:
         description: Existing GitHub release tag (no rebuild)
         type: string
         required: true
-        default: v2.3.0-1.0.6
+        default: v2.3.0-1.0.7
       project-id:
         description: Modrinth project ID
         type: string
