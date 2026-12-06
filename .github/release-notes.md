@@ -1,11 +1,11 @@
-JCM Yanyang **2.3.0-1.0.4**（mtr4.0.x 线）：双产品线完整交叉审查与修复基线对齐。两个系列版本号对齐，发布于同一 Release。
+JCM Yanyang **2.3.0-1.0.5**（mtr4.0.x 线）：修复 1.0.4 的 eyecandy 缓存类被 Mixin 拒绝、导致资源重载回滚并卡在红色 Mojang 界面的问题。两个系列版本号对齐，发布于同一 Release。
 
 ## 更新内容（本线）
 
-- 回移此前只落在 mtr4.1.x 的原生桥加固：未知/重复模块句柄的 UAF 与二次释放、并发 close 与渲染竞态、FFM host 表撕裂读、不可信长度上限、Reclaimer 静态析构 UAF、ABI 范围门（保留本线 ABI 16/17 的 `MTR_MODEL_RECORD_MIN` 兼容分支）
-- 补回空站台列表守卫（渲染线程 `IndexOutOfBoundsException` 崩溃）、Rhino 10 秒看门狗（脚本顶层死循环永久挂住重载线程）、tint/translucent 缓存键碰撞与每帧 GPU 缓冲重建、交易记录原子写与损坏文件保留、`sound_category` 越界导致的服务器 tick 崩溃与零音量除零
-- `psd_glass` SDK 示例的 `snprintf` 栈溢出修复并纳入 CI 编译；native Release 优化级别 `-O2` → `-O3`，维持 C++17
-- CurseForge / Modrinth 发布链的 jar 命名与硬编码版本同步到本版
+- **eyecandy 变换缓存从 mixin 包移出**：`RenderEyeCandyMixin` 的嵌套类 `TransformCache` 位于 `com.lx862.jcm.mixin` 下，Mixin 禁止该包内类被普通加载；资源重载解析 eyecandy 渲染器时抛 `IllegalClassLoadError`，导致重载失败与回滚。现提取为 `com.lx862.jcm.mod.render.EyeCandyTransformCache`
+- fabric / forge 两个模块同步修复（同一嵌套类结构）
+- 日志中的 `Skipped TianjinRenderRouteBaseMixin` 是正常跳过；`Iris ... BIOME_PALE_GARDEN` 是光影包兼容 WARN，均与本次无关
+- 验证：6 个 MC 版本 × fabric / forge 全部编译通过
 
 ## 下载与兼容
 

@@ -1,5 +1,11 @@
 # 更新日志 / Changelog
 
+## 2.3.0-1.0.5-mtr4.0.x 系列（与 port/mtr-4.1.0 的 mtr4.1.x 系列同一 Release：v2.3.0-1.0.5）
+
+- **【崩溃 / 无法进入主界面】eyecandy 变换缓存从 mixin 包移出（2026-12-06，NeoForge 1.21.1 实机日志）**：`RenderEyeCandyMixin` 里有一份 `private static final class TransformCache`，它落在 `mtrscripting.mixins.json` 声明的 mixin 包 `com.lx862.jcm.mixin` 下。Sponge Mixin 会把该包内的所有类视为 mixin 所有、禁止普通类直接加载；当 MTR 的 `BlockEntityRenderers` 在资源重载的 `BlockEntityRenderDispatcher.onResourceManagerReload` 里解析 eyecandy 渲染器时，转换器抛出 `IllegalClassLoadError: com.lx862.jcm.mixin.mtrscripting.RenderEyeCandyMixin$TransformCache is in a defined mixin package com.lx862.jcm.mixin.* ... and cannot be referenced directly`。该异常让整次资源重载的 listener 失败，原版随即打印 `Caught error loading resourcepacks, removing all selected resourcepacks`、移除全部选中资源包并重新重载，客户端反复回滚、停在红色 Mojang 载入界面。修复：把缓存提取为普通包 `com.lx862.jcm.mod.render.EyeCandyTransformCache`，mixin 只持有它的引用，Mixin 转换器不再认领该类；缓存语义（WeakHashMap 以方块实体为弱键、只捕获原始值避免自引用泄漏、4 参世界锚点、NBT 变化才重建）逐字保留。**本线（mtr4.0.x）的 fabric 与 forge 模块是同一份嵌套类结构，一并修复**（本线未收到同类报告，但结构同样脆弱）。
+- **澄清（日志里的两条干扰项）**：`JcmMixinPlugin:shouldApplyTianjinRenderHooks ... Skipped mtrscripting.TianjinRenderRouteBaseMixin: the Tianjin Metro mod (ziyue.tjmetro) render pipeline is not on ...` 是插件在未安装 Tianjin Metro 时的**正常跳过**，不是"天津渲染类未删干净"；`Iris ... Unknown variable: BIOME_PALE_GARDEN` 是光影包使用了 1.21.4+ 才有的 uniform，属 Iris/光影包与 1.21.1 的兼容 WARN，与本次卡死无关。
+- **验证**：`build` 工作流的 6 个 MC 版本（1.17.1 / 1.18.2 / 1.19.2 / 1.19.4 / 1.20.1 / 1.20.4）× fabric/forge 全部编译通过；port 线 `MTR 4.1 Port Build` 的 1.21.1 / 1.21.4 × fabric/neoforge 四组合全部通过。
+
 ## 2.3.0-1.0.4-mtr4.0.x 系列（与 port/mtr-4.1.0 的 mtr4.1.x 系列同一 Release：v2.3.0-1.0.4）
 
 - **双产品线交叉审查与修复基线对齐轮（2026-12-05，本机静态审查 + 本地 CMake/JDK 25 构建与无头回归验证）**：本次对 `main`（mtr4.0.x：MTR 4.0.5 / MC 1.17.1–1.20.4）与 `port/mtr-4.1.0`（mtr4.1.x：MTR-Yanyang 4.1 / MC 1.21.1–1.21.4）做完整交叉比对，结论是两条线并非同一套源码的两个编译目标，而是各自积累了一批稳定性加固：**经逐文件比对，确认若干具体加固只落在其中一条线，另一条线保留了修复前实现（下列逐项列举）**——这是两线各自独立演进造成的「修复基线不同步」，不是某个版本引入的回归，也不代表另一条线整体缺少加固。本系列（main）缺的是 port 线 `aa7a8d8f` 的原生桥加固、port 线的客户端路径加固，以及本线自身在 door_animation 窗口内只改了一半的 SoundLooper；port 线则缺 main 线 `e6d2cffd` 的车辆数据缓存同步化（属于 4.1 移植时的遗漏）。本版把两侧缺失项按各自 MC/MTR 映射分别补齐，并保留两线各自的设计差异（main = SDK ABI 17 / MTR 4.0.5 / yarn 映射 / Fabric+Forge，port = SDK ABI 13 / Mojang 映射 / Fabric+NeoForge），未做跨线合并。
