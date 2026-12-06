@@ -1,5 +1,9 @@
 # 更新日志 / Changelog
 
+## 2.3.0-1.0.6-mtr4.0.x 系列（与 port/mtr-4.1.0 的 mtr4.1.x 系列同一 Release：v2.3.0-1.0.6）
+
+- **本系列（mtr4.0.x / MTR 4.0.5 / 1.17.1–1.20.4）无任何代码变更**，仅为与 mtr4.1.x 系列保持同一 Release 与同一版本号而重新构建。1.0.6 修复的三项问题都只存在于 mtr4.1.x 系列：① `CeilingAttachedDirectionalBlock` 在 4.1 映射层用 `getNearestLookingDirection()` 直接设置水平朝向属性（4.0.x 用 `getPlayerFacing()`，恒为水平四向）；② `CustomResourceLoaderMixin` 的 TAIL 注入在 Sinytra Connector 下失效（4.0.x 不经过 Connector）；③ `RenderDRLAPGDoor` 的 APG 纹理路径在 4.0.x 一直指向正确的 `psdapg/drlapg/apg_door_*`。另外 mixin 配置的 `compatibilityLevel` 在 4.0.x 与 release 17 字节码匹配，无需改动。
+
 ## 2.3.0-1.0.5-mtr4.0.x 系列（与 port/mtr-4.1.0 的 mtr4.1.x 系列同一 Release：v2.3.0-1.0.5）
 
 - **【崩溃 / 无法进入主界面】eyecandy 变换缓存从 mixin 包移出（2026-12-06，NeoForge 1.21.1 实机日志）**：`RenderEyeCandyMixin` 里有一份 `private static final class TransformCache`，它落在 `mtrscripting.mixins.json` 声明的 mixin 包 `com.lx862.jcm.mixin` 下。Sponge Mixin 会把该包内的所有类视为 mixin 所有、禁止普通类直接加载；当 MTR 的 `BlockEntityRenderers` 在资源重载的 `BlockEntityRenderDispatcher.onResourceManagerReload` 里解析 eyecandy 渲染器时，转换器抛出 `IllegalClassLoadError: com.lx862.jcm.mixin.mtrscripting.RenderEyeCandyMixin$TransformCache is in a defined mixin package com.lx862.jcm.mixin.* ... and cannot be referenced directly`。该异常让整次资源重载的 listener 失败，原版随即打印 `Caught error loading resourcepacks, removing all selected resourcepacks`、移除全部选中资源包并重新重载，客户端反复回滚、停在红色 Mojang 载入界面。修复：把缓存提取为普通包 `com.lx862.jcm.mod.render.EyeCandyTransformCache`，mixin 只持有它的引用，Mixin 转换器不再认领该类；缓存语义（WeakHashMap 以方块实体为弱键、只捕获原始值避免自引用泄漏、4 参世界锚点、NBT 变化才重建）逐字保留。**本线（mtr4.0.x）的 fabric 与 forge 模块是同一份嵌套类结构，一并修复**（本线未收到同类报告，但结构同样脆弱）。

@@ -25,7 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import publish_modrinth as publisher
 
 
-VERSION = "2.3.0-1.0.5-mtr4.0.x"
+VERSION = "2.3.0-1.0.6-mtr4.0.x"
 PROJECT = "kMMJcRqY"
 REPOSITORY = "https://github.com/BugQuantumCore/Joban-Client-Mod-Yanyang"
 MINECRAFT = ("1.17.1", "1.18.2", "1.19.2", "1.19.4", "1.20.1", "1.20.4")
@@ -238,7 +238,7 @@ class ReleaseValidationTests(ReleaseFixture):
         siblings = []
         for minecraft in ("1.21.1", "1.21.4"):
             for loader in ("fabric", "neoforge"):
-                name = f"JCM-Yanyang-{loader}-2.3.0-1.0.5-mtr4.1.x+{minecraft}.jar"
+                name = f"JCM-Yanyang-{loader}-2.3.0-1.0.6-mtr4.1.x+{minecraft}.jar"
                 content = b"PK\x03\x04" + name.encode("ascii") + b"\nfixture-only\n"
                 (self.jars / name).write_bytes(content)
                 release["assets"].append({
@@ -246,7 +246,7 @@ class ReleaseValidationTests(ReleaseFixture):
                     "digest": "sha256:" + hashlib.sha256(content).hexdigest(),
                 })
                 siblings.append(name)
-        release["assets"].append({"name": "jcm-native-sdk-2.3.0-1.0.5-mtr4.1.x.zip", "size": 1})
+        release["assets"].append({"name": "jcm-native-sdk-2.3.0-1.0.6-mtr4.1.x.zip", "size": 1})
         artifacts = publisher.discover_artifacts(release, self.jars)
         self.assertEqual(len(artifacts), 12)
         self.assertNotIn({"minecraft": "1.21.1"}, [{"minecraft": a.minecraft} for a in artifacts])

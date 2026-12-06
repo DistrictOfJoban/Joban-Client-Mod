@@ -1,11 +1,10 @@
-JCM Yanyang **2.3.0-1.0.5**（mtr4.0.x 线）：修复 1.0.4 的 eyecandy 缓存类被 Mixin 拒绝、导致资源重载回滚并卡在红色 Mojang 界面的问题。两个系列版本号对齐，发布于同一 Release。
+JCM Yanyang **2.3.0-1.0.6**（mtr4.0.x 线）：版本号对齐版本。1.0.6 的三项修复（旺角车站牌放置崩溃、Connector 下脚本不绘制、DRL APG 纹理缺失）均只影响 mtr4.1.x 系列，本线无代码变更。
 
 ## 更新内容（本线）
 
-- **eyecandy 变换缓存从 mixin 包移出**：`RenderEyeCandyMixin` 的嵌套类 `TransformCache` 位于 `com.lx862.jcm.mixin` 下，Mixin 禁止该包内类被普通加载；资源重载解析 eyecandy 渲染器时抛 `IllegalClassLoadError`，导致重载失败与回滚。现提取为 `com.lx862.jcm.mod.render.EyeCandyTransformCache`
-- fabric / forge 两个模块同步修复（同一嵌套类结构）
-- 日志中的 `Skipped TianjinRenderRouteBaseMixin` 是正常跳过；`Iris ... BIOME_PALE_GARDEN` 是光影包兼容 WARN，均与本次无关
-- 验证：6 个 MC 版本 × fabric / forge 全部编译通过
+- 本系列（MTR 4.0.5 / MC 1.17.1–1.20.4）**无代码变更**，仅为与 mtr4.1.x 系列保持同一 Release 与同一版本号而重新构建
+- 1.0.6 修复只存在于 mtr4.1.x：天花板朝向折叠、Connector 下的重载触发、APG 纹理路径、mixin `JAVA_21`；4.0.x 的对应实现本就正确
+- 验证：6 个 MC 版本 × fabric / forge 编译通过
 
 ## 下载与兼容
 
