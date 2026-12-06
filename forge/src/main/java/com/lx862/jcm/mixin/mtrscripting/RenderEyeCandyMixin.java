@@ -19,6 +19,7 @@ import org.mtr.mod.block.BlockEyeCandy;
 import org.mtr.mod.block.IBlock;
 import org.mtr.mod.render.RenderEyeCandy;
 import org.mtr.mod.render.StoredMatrixTransformations;
+import com.lx862.jcm.mod.render.EyeCandyTransformCache;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -29,78 +30,12 @@ import java.util.WeakHashMap;
 
 @Mixin(value = RenderEyeCandy.class, remap = false)
 public class RenderEyeCandyMixin {
-    /**
-     * Per-block-entity transform cache: the block's pos/translate/rotate
-     * values change only when its NBT changes, but the old path rebuilt a
-     * fresh base {@code StoredMatrixTransformations} (position entry plus a
-     * rotation lambda) per eyecandy per frame — and the JS path built a
-     * base+copy pair on top. Entries die with the block entity (weak keys);
-     * field comparison catches NBT edits exactly.
-     *
-     * <p><b>Capture discipline:</b> the cached consumer must capture
-     * PRIMITIVES only. The map is a {@link WeakHashMap} keyed by the block
-     * entity — a lambda capturing {@code be} would be stored in the value
-     * and strongly reference the key, making the entry permanently
-     * reachable (the classic WeakHashMap self-reference leak).
-     *
-     * <p>The cached transform is used directly as the replay root:
-     * {@code ScriptRenderManager.invoke} replays every draw call against
-     * its own pooled snapshot (see {@link com.lx862.mtrscripting.core.util.render.TransformCapturePool}),
-     * so a shared base is neither mutated nor cross-contaminated and needs
-     * no per-frame {@code copy()}.
-     */
-    private static final class TransformCache {
-        final StoredMatrixTransformations transform = new StoredMatrixTransformations();
-        int px, py, pz;
-        float tx, ty, tz, rx, ry, rz;
-        Direction facing;
-        boolean initialized;
-
-        boolean matches(BlockEyeCandy.BlockEntity be, Direction facing) {
-            BlockPos pos = be.getPos2();
-            return this.initialized
-                    && this.px == pos.getX() && this.py == pos.getY() && this.pz == pos.getZ()
-                    && this.tx == be.getTranslateX() && this.ty == be.getTranslateY() && this.tz == be.getTranslateZ()
-                    && this.rx == be.getRotateX() && this.ry == be.getRotateY() && this.rz == be.getRotateZ()
-                    && this.facing == facing;
-        }
-
-        void rebuild(BlockEyeCandy.BlockEntity be, Direction facing) {
-            final StoredMatrixTransformations transform = this.transform;
-            final BlockPos pos = be.getPos2();
-            /* Primitives only — see the capture discipline note above. */
-            final double bx = 0.5 + pos.getX(), by = pos.getY(), bz = 0.5 + pos.getZ();
-            final float ltx = be.getTranslateX(), lty = be.getTranslateY(), ltz = be.getTranslateZ();
-            final float lrx = be.getRotateX(), lry = be.getRotateY(), lrz = be.getRotateZ();
-            final float facingRot = -(float) Math.toRadians(facing.asRotation()) + (float) Math.PI;
-            transform.add(gh -> {
-                gh.translate(bx, by, bz);
-                gh.translate(ltx, lty, ltz);
-                gh.rotateYRadians(facingRot);
-                gh.rotateXRadians(lrx + (float) Math.PI);
-                gh.rotateYRadians(lry);
-                gh.rotateZRadians(lrz);
-            });
-            this.px = pos.getX();
-            this.py = pos.getY();
-            this.pz = pos.getZ();
-            this.tx = ltx;
-            this.ty = lty;
-            this.tz = ltz;
-            this.rx = lrx;
-            this.ry = lry;
-            this.rz = lrz;
-            this.facing = facing;
-            this.initialized = true;
-        }
-    }
-
-    private static final Map<BlockEyeCandy.BlockEntity, TransformCache> TRANSFORMS = new WeakHashMap<>();
+    private static final Map<BlockEyeCandy.BlockEntity, EyeCandyTransformCache> TRANSFORMS = new WeakHashMap<>();
 
     private static StoredMatrixTransformations transformOf(BlockEyeCandy.BlockEntity blockEntity, Direction facing) {
-        TransformCache cache = TRANSFORMS.get(blockEntity);
+        EyeCandyTransformCache cache = TRANSFORMS.get(blockEntity);
         if (cache == null) {
-            cache = new TransformCache();
+            cache = new EyeCandyTransformCache();
             TRANSFORMS.put(blockEntity, cache);
         }
         if (!cache.matches(blockEntity, facing)) {
