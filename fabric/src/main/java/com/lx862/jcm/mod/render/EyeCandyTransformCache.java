@@ -1,9 +1,9 @@
 package com.lx862.jcm.mod.render;
 
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
-import org.mtr.block.BlockEyeCandy;
-import org.mtr.render.StoredMatrixTransformations;
+import org.mtr.mapping.holder.BlockPos;
+import org.mtr.mapping.holder.Direction;
+import org.mtr.mod.block.BlockEyeCandy;
+import org.mtr.mod.render.StoredMatrixTransformations;
 
 /**
  * Per-block-entity transform cache for the eyecandy script renderer.
