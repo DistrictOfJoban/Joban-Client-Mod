@@ -1,6 +1,6 @@
 package com.lx862.mtrscripting.core.util.render;
 
-import com.lx862.jcm.mod.render.text.BatchedTextRenderer;
+import com.lx862.jcm.mapping.BatchedTextRenderer;
 import com.lx862.jcm.mod.scripting.pids.TextWrapper;
 import com.lx862.mtrscripting.core.annotation.ApiInternal;
 import com.lx862.mtrscripting.core.annotation.ValueNullable;

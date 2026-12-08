@@ -1,5 +1,6 @@
 package com.lx862.jcm.mod.render.text;
 
+import com.lx862.jcm.mapping.BatchedTextRenderer;
 import com.lx862.jcm.mod.render.RenderHelper;
 import org.mtr.mapping.holder.MutableText;
 import org.mtr.mapping.mapper.GraphicsHolder;

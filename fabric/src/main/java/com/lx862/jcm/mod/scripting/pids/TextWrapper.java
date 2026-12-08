@@ -1,6 +1,6 @@
 package com.lx862.jcm.mod.scripting.pids;
 
-import com.lx862.jcm.mod.render.text.BatchedTextRenderer;
+import com.lx862.jcm.mapping.BatchedTextRenderer;
 import com.lx862.jcm.mod.util.TextUtil;
 import com.lx862.mtrscripting.mod.util.JSUtil;
 import org.mtr.mapping.holder.*;

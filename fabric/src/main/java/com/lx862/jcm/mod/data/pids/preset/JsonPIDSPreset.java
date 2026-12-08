@@ -10,7 +10,7 @@ import com.lx862.jcm.mod.data.pids.preset.components.*;
 import com.lx862.jcm.mod.data.pids.preset.components.base.PIDSComponent;
 import com.lx862.jcm.mod.data.pids.preset.components.base.TextComponent;
 import com.lx862.jcm.mod.render.RenderHelper;
-import com.lx862.jcm.mod.render.text.BatchedTextRenderer;
+import com.lx862.jcm.mapping.BatchedTextRenderer;
 import com.lx862.jcm.mod.render.text.TextAlignment;
 import com.lx862.jcm.mod.data.pids.TextOverflowMode;
 import com.lx862.jcm.mod.data.pids.TextTranslationMode;

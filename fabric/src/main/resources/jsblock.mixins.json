@@ -8,9 +8,7 @@
     "TicketSystemMixin",
     "mtrpatch.BlockExtensionMixin",
     "mtrpatch.BlockPoleCheckBaseMixin",
-    "mtrpatch.BlockRailwaySignPoleMixin",
-    "mtrpatch.GraphicsHolderAccessorMixin",
-    "mtrpatch.RenderPIDSMixin"
+    "mtrpatch.BlockRailwaySignPoleMixin"
   ],
   "client": [
     "mtrpatch.CachedResourceAccessorMixin",
@@ -18,6 +16,7 @@
     "mtrpatch.CustomResourceLoaderMixin",
     "mtrpatch.CustomResourceToolsMixin",
     "mtrpatch.DashboardListSelectorScreenMixin",
+    "mtrpatch.GraphicsHolderAccessorMixin",
     "mtrpatch.LiftMixin",
     "mtrpatch.LiftTrackFloorScreenMixin",
     "mtrpatch.MainRendererMixin",
@@ -30,6 +29,7 @@
     "mtrpatch.RailMathMixin",
     "mtrpatch.RawMeshMixin",
     "mtrpatch.RenderLiftsMixin",
+    "mtrpatch.RenderPIDSMixin",
     "mtrpatch.RenderRailsMixin",
     "mtrpatch.RenderRailwaySignMixin",
     "mtrpatch.RenderVehiclesMixin",

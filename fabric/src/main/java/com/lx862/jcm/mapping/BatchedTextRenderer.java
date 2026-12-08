@@ -1,4 +1,4 @@
-package com.lx862.jcm.mod.render.text;
+package com.lx862.jcm.mapping;
 
 import com.lx862.jcm.mixin.mtrpatch.GraphicsHolderAccessorMixin;
 import net.minecraft.client.MinecraftClient;

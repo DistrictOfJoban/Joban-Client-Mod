@@ -1,6 +1,6 @@
 package com.lx862.jcm.mixin.mtrpatch;
 
-import com.lx862.jcm.mod.render.text.BatchedTextRenderer;
+import com.lx862.jcm.mapping.BatchedTextRenderer;
 import org.mtr.core.operation.ArrivalResponse;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import org.mtr.mapping.holder.BlockPos;
