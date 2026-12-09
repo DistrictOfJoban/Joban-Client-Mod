@@ -38,14 +38,22 @@ public class BatchedTextRenderer {
     public static void drawText(MutableText mutableText, int x, int y, int color, boolean shadow, int light) {
         if (matrixStack != null) {
             createBuffer();
+            #if MC_VERSION >= "11903"
             MinecraftClient.getInstance().textRenderer.draw(mutableText.data, (float)x, (float)y, color, shadow, matrixStack.peek().getPositionMatrix(), buildingBuffer, TextRenderer.TextLayerType.NORMAL, 0, light);
+            #else
+            MinecraftClient.getInstance().textRenderer.draw(mutableText.data, (float)x, (float)y, color, shadow, matrixStack.peek().getPositionMatrix(), buildingBuffer, false, 0, light);
+            #endif
         }
     }
 
     public static void drawText(OrderedText orderedText, int x, int y, int color, boolean shadow, int light) {
         if (matrixStack != null) {
             createBuffer();
+            #if MC_VERSION >= "11903"
             MinecraftClient.getInstance().textRenderer.draw(orderedText.data, (float)x, (float)y, color, shadow, matrixStack.peek().getPositionMatrix(), buildingBuffer, TextRenderer.TextLayerType.NORMAL, 0, light);
+            #else
+            MinecraftClient.getInstance().textRenderer.draw(orderedText.data, (float)x, (float)y, color, shadow, matrixStack.peek().getPositionMatrix(), buildingBuffer, false, 0, light);
+            #endif
         }
 
     }
@@ -53,7 +61,11 @@ public class BatchedTextRenderer {
     public static void drawText(String text, int x, int y, int color, boolean shadow, int light) {
         if (matrixStack != null) {
             createBuffer();
+            #if MC_VERSION >= "11903"
             MinecraftClient.getInstance().textRenderer.draw(text, (float)x, (float)y, color, shadow, matrixStack.peek().getPositionMatrix(), buildingBuffer, TextRenderer.TextLayerType.NORMAL, 0, light);
+            #else
+            MinecraftClient.getInstance().textRenderer.draw(text, (float)x, (float)y, color, shadow, matrixStack.peek().getPositionMatrix(), buildingBuffer, false, 0, light);
+            #endif
         }
     }
 }
