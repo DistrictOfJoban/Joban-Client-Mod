@@ -3,6 +3,7 @@
 This release focuses on bug fixes and various scripting enhancements.
 
 ## General
+- Add "Hide other players in vehicles" options in JCM Settings. (Fabric-only)
 - JCM's "Vanilla Text" toggle is now moved to its individual settings instead of respecting MTR's "Use MTR Font" options.
   - It is enabled by default to ensure scripted content is displayed as intended by the author. You may turn it off as an alternative stylistic choice.
 - Fix typing an alphabet into a numeric GUI text field could crash the client

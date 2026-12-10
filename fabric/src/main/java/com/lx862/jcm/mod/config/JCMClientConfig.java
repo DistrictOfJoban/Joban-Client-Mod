@@ -53,6 +53,9 @@ public class JCMClientConfig extends ReflectiveConfig {
         @Comment("Useful for cab-view video recording, where the appearance of the vehicle model may be an obstruction.")
         public final TrackedValue<Boolean> hideRidingVehicle = value(false);
 
+        @Comment("Hide other players riding in a vehicle. (Fabric only)")
+        public final TrackedValue<Boolean> hideOtherPlayersInVehicle = value(false);
+
         @Comment("Whether to show platform/siding tooltip when hovered in MTR Dashboard.")
         public final TrackedValue<Boolean> showDashboardTooltip = value(true);
 

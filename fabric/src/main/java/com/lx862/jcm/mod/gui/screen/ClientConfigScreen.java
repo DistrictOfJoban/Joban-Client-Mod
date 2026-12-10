@@ -40,6 +40,7 @@ public class ClientConfigScreen extends TitledScreen implements GuiHelper {
     private final CheckboxWidgetExtension disableRailRenderingButton;
     private final CheckboxWidgetExtension useVanillaFontCheckbox;
     private final CheckboxWidgetExtension hideRidingVehicleButton;
+    private final CheckboxWidgetExtension hideOtherPlayersInVehicleButton;
     private final CheckboxWidgetExtension allowCameraLoweringButton;
     private final CheckboxWidgetExtension debugModeButton;
     private final CheckboxWidgetExtension disableScriptingButton;
@@ -60,6 +61,7 @@ public class ClientConfigScreen extends TitledScreen implements GuiHelper {
         this.disableRailRenderingButton = checkboxForConfig(JCMClientConfig.INSTANCE.mtrPatch.disableRailRendering);
         this.useVanillaFontCheckbox = checkboxForConfig(JCMClientConfig.INSTANCE.useVanillaFont);
         this.hideRidingVehicleButton = checkboxForConfig(JCMClientConfig.INSTANCE.mtrPatch.hideRidingVehicle);
+        this.hideOtherPlayersInVehicleButton = checkboxForConfig(JCMClientConfig.INSTANCE.mtrPatch.hideOtherPlayersInVehicle);
         this.allowCameraLoweringButton = checkboxForConfig(JCMClientConfig.INSTANCE.mtrPatch.allowCameraLowering);
         this.debugModeButton = checkboxForConfig(JCMClientConfig.INSTANCE.debugMode);
         this.disableScriptingButton = checkboxForConfig(JCMClientConfig.INSTANCE.scripting.skipScriptParsing);
@@ -138,6 +140,7 @@ public class ClientConfigScreen extends TitledScreen implements GuiHelper {
         listViewWidget.add(TextUtil.translatable(TextCategory.GUI, "config.listview.title.disable_rendering"), new MappedWidget(disableRenderingButton));
         listViewWidget.add(TextUtil.translatable(TextCategory.GUI, "config.listview.title.disable_rail_rendering"), new MappedWidget(disableRailRenderingButton));
         listViewWidget.add(TextUtil.translatable(TextCategory.GUI, "config.listview.title.hide_riding_vehicle"), new MappedWidget(hideRidingVehicleButton));
+        listViewWidget.add(TextUtil.translatable(TextCategory.GUI, "config.listview.title.hide_players_in_vehicle"), new MappedWidget(hideOtherPlayersInVehicleButton));
         listViewWidget.add(TextUtil.translatable(TextCategory.GUI, "config.listview.title.use_vanilla_font"), new MappedWidget(useVanillaFontCheckbox));
         listViewWidget.add(TextUtil.translatable(TextCategory.GUI, "config.listview.title.allow_camera_lowering"), new MappedWidget(allowCameraLoweringButton));
 
