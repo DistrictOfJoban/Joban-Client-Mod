@@ -2,6 +2,7 @@ package com.lx862.mtrscripting.core.api;
 
 import com.lx862.mtrscripting.core.annotation.ApiInternal;
 import com.lx862.mtrscripting.core.annotation.ValueNullable;
+import com.lx862.mtrscripting.core.util.GraphicsTexture;
 
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -31,7 +32,11 @@ public abstract class AbstractScriptContext {
     }
 
     public void setDebugInfo(String key, @ValueNullable Object value) {
-        debugInfoMap.put(key, value);
+        if(value instanceof GraphicsTexture) {
+            debugInfoMap.put(key, value);
+        } else {
+            debugInfoMap.put(key, String.valueOf(value));
+        }
     }
 
     @ApiInternal

@@ -22,6 +22,7 @@ This release focuses on bug fixes and various scripting enhancements.
 - Add `EntityWrapper.isNoClip()`, `EntityWrapper.isDead()`, `EntityWrapper.ridingEntity()`, `PlayerEntityWrapper.health()` and `PlayerEntityWrapper.maxHealth()`
 - Hot-reload will now clear ModelManager cache, allowing model to be reloaded without trigger a full resource pack reload.
 - Revise Scripting Restriction list, most scripts should be unaffected.
+- Change `ctx.setDebugInfo` to capture the string representation on invocation, so a mutable variable (Like `Vector3f`) would reflect the state when it is invoked.
 
 - **Vehicle Scripting:**
   - Fix `isRendered()` and `isCarRendered()` sometimes returning false when onboard a train, even though it is rendered.
