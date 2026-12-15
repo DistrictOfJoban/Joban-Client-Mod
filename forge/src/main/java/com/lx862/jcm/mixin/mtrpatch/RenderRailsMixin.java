@@ -39,7 +39,8 @@ public class RenderRailsMixin {
     @Inject(method = "lambda$render$1", at = @At("HEAD"), cancellable = true)
     private static void jsblock$railFrustumCulling(MinecraftClientData.RailWrapper railWrapper, Vec3d camera, OcclusionCullingInstance occlusionCullingInstance, CallbackInfoReturnable<Runnable> cir) {
         if(JCMClientConfig.INSTANCE.mtrPatch.enableRailFrustumCulling.value()) {
-            Box zbx = new Box(railWrapper.startVector.getX(), railWrapper.startVector.getY(), railWrapper.startVector.getZ(), railWrapper.endVector.getX(), railWrapper.endVector.getY(), railWrapper.endVector.getZ());
+            // Since rail model size is not calculated for simplicity, apply a 20-25m margin.
+            Box zbx = new Box(railWrapper.startVector.getX() - 25, railWrapper.startVector.getY() - 20, railWrapper.startVector.getZ() - 25, railWrapper.endVector.getX() + 25, railWrapper.endVector.getY() + 20, railWrapper.endVector.getZ() + 25);
             if(!LoaderImplClient.isFrustumVisible(zbx)) {
                 cir.setReturnValue(() -> railWrapper.shouldRender = false);
             }
