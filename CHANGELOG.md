@@ -6,6 +6,7 @@ This release focuses on bug fixes and various scripting enhancements.
 - Add "Hide other players in vehicles" options in JCM Settings. (Fabric-only)
 - JCM's "Vanilla Text" toggle is now moved to its individual settings instead of respecting MTR's "Use MTR Font" options.
   - It is enabled by default to ensure scripted content is displayed as intended by the author. You may turn it off as an alternative stylistic choice.
+- Fix PIDS Projector clearing selected platforms in preview and on discard.
 - Fix typing an alphabet into a numeric GUI text field could crash the client
 - Fix inappropriately configured Sound Looper could repeatedly crash the server
 - Fix Fare Saver's "Prefix"/"Currency" feature not working.
@@ -35,6 +36,7 @@ This release focuses on bug fixes and various scripting enhancements.
 ## Translations
 Thanks to the following people who have contributed translations for this release! (No particular order):
 - vernacular7 (ko_kr)
+- DelphoxOTS (ja_jp)
 
 Translations for JCM is now hosted on [ZiYue's Weblate](https://weblate.ziyuesinicization.site/projects/joban-client-mod/)
 

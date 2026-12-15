@@ -7,6 +7,7 @@ import com.lx862.jcm.mod.registry.Blocks;
 import com.lx862.jcm.mod.registry.Networking;
 import com.lx862.jcm.mod.util.TextCategory;
 import com.lx862.jcm.mod.util.TextUtil;
+import org.mtr.libraries.it.unimi.dsi.fastutil.longs.LongAVLTreeSet;
 import org.mtr.mapping.holder.*;
 
 public class PIDSProjectorScreen extends PIDSScreen {
@@ -110,7 +111,7 @@ public class PIDSProjectorScreen extends PIDSScreen {
                 double rotY = discard ? originalRotY : rotateYField.getNumber();
                 double rotZ = discard ? originalRotZ : rotateZField.getNumber();
                 double scale = discard ? originalScale : scaleField.getNumber();
-                blockEntity.setData(blockEntity.getCustomMessages(), blockEntity.getPlatformIds(), blockEntity.getRowHidden(), blockEntity.platformNumberHidden(), blockEntity.getPresetId(), x, y, z, rotX, rotY, rotZ, scale);
+                blockEntity.setData(blockEntity.getCustomMessages(), new LongAVLTreeSet(blockEntity.getPlatformIds()), blockEntity.getRowHidden(), blockEntity.platformNumberHidden(), blockEntity.getPresetId(), x, y, z, rotX, rotY, rotZ, scale);
             }
         }
     }
