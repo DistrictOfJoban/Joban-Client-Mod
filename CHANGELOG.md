@@ -21,7 +21,6 @@ This release focuses on bug fixes and various scripting enhancements.
   - Overlapping translucent elements may cause depth sorting issue/render-order dependent, please use with care.
   - If a custom `renderType` is specified, ensure the `_TRANSLUCENT` variant is used.
 - Add `EntityWrapper.isNoClip()`, `EntityWrapper.isDead()`, `EntityWrapper.ridingEntity()`, `PlayerEntityWrapper.health()` and `PlayerEntityWrapper.maxHealth()`
-- Hot-reload will now clear ModelManager cache, allowing model to be reloaded without trigger a full resource pack reload.
 - Revise Scripting Restriction list, most scripts should be unaffected.
 - Change `ctx.setDebugInfo` to capture the string representation on invocation, so a mutable variable (Like `Vector3f`) would reflect the state when it is invoked.
 

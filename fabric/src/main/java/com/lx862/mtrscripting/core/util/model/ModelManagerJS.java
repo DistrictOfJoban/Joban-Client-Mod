@@ -7,12 +7,9 @@ import com.lx862.mtrscripting.core.util.ScriptResourceUtil;
 import com.lx862.mtrscripting.mod.MTRScriptingModClient;
 import com.lx862.mtrscripting.mod.util.JSUtil;
 import com.mojang.blaze3d.systems.RenderSystem;
-import org.apache.commons.io.IOUtils;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import org.mtr.mapping.holder.Identifier;
 import org.mtr.mapping.mapper.OptimizedModel;
-import org.mtr.mapping.mapper.ResourceManagerHelper;
-import org.mtr.mod.Init;
 import org.mtr.mod.resource.CustomResourceTools;
 import org.mtr.mod.resource.ModelResourceLoader;
 import org.mtr.mod.resource.ResourceProvider;
@@ -126,11 +123,6 @@ public class ModelManagerJS {
         ModelJS uploadedModel = ModelJS.uploadRawModel(rawModel);
         modelCache.put(rawModel, uploadedModel);
         return uploadedModel;
-    }
-
-    @ApiInternal
-    public static void hotReloadClearCache() {
-        rawModelCache.clear();
     }
 
     @ApiInternal
