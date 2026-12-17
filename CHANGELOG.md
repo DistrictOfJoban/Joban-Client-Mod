@@ -36,6 +36,7 @@ This release focuses on bug fixes and various scripting enhancements.
 Thanks to the following people who have contributed translations for this release! (No particular order):
 - vernacular7 (ko_kr)
 - DelphoxOTS (ja_jp)
+- Metrocraft User (ar_aa)
 
 Translations for JCM is now hosted on [ZiYue's Weblate](https://weblate.ziyuesinicization.site/projects/joban-client-mod/)
 
