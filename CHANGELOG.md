@@ -1,5 +1,9 @@
 # 更新日志 / Changelog
 
+## 2.3.0-1.0.8-mtr4.0.x 系列（与 port/mtr-4.1.0 的 mtr4.1.x 系列同一 Release：v2.3.0-1.0.8）
+
+- **本系列（mtr4.0.x / MTR 4.0.5 / 1.17.1–1.20.4）无任何代码变更**，仅为与 mtr4.1.x 系列保持同一 Release 与同一版本号而重新构建。1.0.8 的修复（PIDS 放置崩溃、PIDS 1A 不发光）与原生 C++ 编译器优化只存在于 `port/mtr-4.1.0` 分支：本线的 `Horizontal2MirroredBlock` 一直使用 `ctx.getPlayerFacing()`（水平四向，不可能把 `UP`/`DOWN` 写进 `HORIZONTAL_FACING`），PIDS 1A 也一直使用带光照等级 5 的无参构造器；`native/` 目录在两条线上各自维护，本线不引入这些变更。
+
 ## 2.3.0-1.0.7-mtr4.0.x 系列（与 port/mtr-4.1.0 的 mtr4.1.x 系列同一 Release：v2.3.0-1.0.7）
 
 - **本系列（mtr4.0.x / MTR 4.0.5 / 1.17.1–1.20.4）无任何代码变更**，仅为与 mtr4.1.x 系列保持同一 Release 与同一版本号而重新构建。1.0.7 修复的启动崩溃只存在于 mtr4.1.x 系列：本线的 `DoorBlockChangeMixin` 走 yarn 映射（`setBlockState(net/minecraft/util/math/BlockPos;...II)Z`）且不经过 Sinytra Connector，选择器按描述符精确命中，不会出现下述重载误解析；本线的 mixin 配置也一直是 `JAVA_17`。
