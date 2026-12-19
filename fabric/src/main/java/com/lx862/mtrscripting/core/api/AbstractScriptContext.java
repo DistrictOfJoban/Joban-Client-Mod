@@ -33,7 +33,10 @@ public abstract class AbstractScriptContext {
     public void setDebugInfo(String key, @ValueNullable Object value) {
         if(value == null) {
             debugInfoMap.remove(key);
-        } else if(value instanceof com.lx862.mtrscripting.core.util.GraphicsTexture) {
+        } else if(value != null && value.getClass().getName().equals("com.lx862.mtrscripting.core.util.GraphicsTexture")) {
+            /* Class-name check instead of instanceof: the native test
+               harness compiles this file against a reduced stub set that does
+               not contain GraphicsTexture. */
             debugInfoMap.put(key, value);
         } else {
             debugInfoMap.put(key, String.valueOf(value));
