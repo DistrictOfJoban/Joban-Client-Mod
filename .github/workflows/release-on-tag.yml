@@ -26,8 +26,13 @@ jobs:
           set -euo pipefail
           TAG="${GITHUB_REF_NAME#v}"
           echo "Releasing $TAG"
-          gh workflow run release.yml --ref main -f release-type=release -f publish-tag="$TAG" -f publish=false
-          gh workflow run release.yml --ref port/mtr-4.1.0 -f release-type=release -f publish-tag="$TAG" -f publish=false
+          # The Release Build workflow names the jars/SDK after its publish-tag
+          # input. The two product lines must carry their line suffix so the
+          # aggregate release can hold 12 mtr4.0.x + 4 mtr4.1.x jars and two
+          # differently named SDK zips; the GitHub Release tag itself is the
+          # unsuffixed 2.3.1-1.0.8 (tag v2.3.1-1.0.8).
+          gh workflow run release.yml --ref main -f release-type=release -f publish-tag="$TAG-mtr4.0.x" -f publish=false
+          gh workflow run release.yml --ref port/mtr-4.1.0 -f release-type=release -f publish-tag="$TAG-mtr4.1.x" -f publish=false
           sleep 20
           echo "MAIN_RUN=$(gh run list --workflow=release.yml --branch=main --event=workflow_dispatch --limit=1 --json databaseId -q '.[0].databaseId')" >> "$GITHUB_ENV"
           echo "PORT_RUN=$(gh run list --workflow=release.yml --branch=port/mtr-4.1.0 --event=workflow_dispatch --limit=1 --json databaseId -q '.[0].databaseId')" >> "$GITHUB_ENV"
