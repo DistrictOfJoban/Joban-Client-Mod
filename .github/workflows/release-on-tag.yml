@@ -1,0 +1,71 @@
+name: Release on tag
+# Tag-push release path for environments where the GitHub API cannot be
+# reached with a PAT: this workflow is triggered by pushing the release tag
+# itself. It dispatches the normal "Release Build" workflow on BOTH product
+# lines (main/mtr4.0.x and port/mtr-4.1.0/mtr4.1.x) with publish=false, waits
+# for both artifact sets, verifies 12 + 4 jars and both SDK zips, and creates
+# the single aggregate GitHub Release with all 18 assets.
+on:
+  push:
+    tags: ['v2.3.1-1.0.8']
+permissions:
+  contents: write
+  actions: write
+jobs:
+  aggregate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Dispatch both Release Build workflows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME#v}"
+          echo "Releasing $TAG"
+          gh workflow run release.yml --ref main -f release-type=release -f publish-tag="$TAG" -f publish=false
+          gh workflow run release.yml --ref port/mtr-4.1.0 -f release-type=release -f publish-tag="$TAG" -f publish=false
+          sleep 20
+          echo "MAIN_RUN=$(gh run list --workflow=release.yml --branch=main --event=workflow_dispatch --limit=1 --json databaseId -q '.[0].databaseId')" >> "$GITHUB_ENV"
+          echo "PORT_RUN=$(gh run list --workflow=release.yml --branch=port/mtr-4.1.0 --event=workflow_dispatch --limit=1 --json databaseId -q '.[0].databaseId')" >> "$GITHUB_ENV"
+      - name: Wait for the main (mtr4.0.x) release build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run watch "$MAIN_RUN" --exit-status
+      - name: Wait for the port (mtr4.1.x) release build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run watch "$PORT_RUN" --exit-status
+      - name: Download all artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p release-mtr40 release-mtr41 release-sdk
+          gh run download "$MAIN_RUN" --pattern 'jars-*' --dir release-mtr40
+          gh run download "$PORT_RUN" --pattern 'jars-*' --dir release-mtr41
+          gh run download "$MAIN_RUN" --pattern 'jcm-native-sdk-*' --dir release-sdk
+          gh run download "$PORT_RUN" --pattern 'jcm-native-sdk-*' --dir release-sdk
+      - name: Verify 16 jars and both SDK zips
+        run: |
+          set -euo pipefail
+          test "$(find release-mtr40 -name '*.jar' -type f | wc -l)" -eq 12
+          test "$(find release-mtr41 -name '*.jar' -type f | wc -l)" -eq 4
+          test "$(find release-sdk -name '*.zip' -type f | wc -l)" -eq 2
+          echo "main jars:"; find release-mtr40 -name '*.jar' -printf '  %f\n' | sort
+          echo "port jars:"; find release-mtr41 -name '*.jar' -printf '  %f\n' | sort
+          echo "sdks:"; find release-sdk -name '*.zip' -printf '  %f\n' | sort
+      - name: Create the aggregate GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME#v}"
+          gh release create "v$TAG" \
+            --title "JCM v$TAG" \
+            --notes-file .github/release-notes-2.3.1.md \
+            --target "$GITHUB_SHA" \
+            release-mtr40/*.jar release-mtr41/*.jar release-sdk/*.zip
