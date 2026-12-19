@@ -112,6 +112,7 @@
     "gui.jsblock.config.listview.title.java_cpp_communication": "Java 與 C++ 通訊方式",
     "gui.jsblock.config.listview.title.script_debug_mode": "指令碼除錯模式",
     "gui.jsblock.config.listview.title.script_show_log_source": "顯示指令碼日誌來源",
+    "gui.jsblock.config.listview.title.use_vanilla_font": "JCM方塊使用原版字體",
     "gui.jsblock.config.listview.widget.open": "查看",
     "gui.jsblock.config.reset": "重置設定",
     "gui.jsblock.config.save": "儲存設定",

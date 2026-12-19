@@ -112,6 +112,7 @@
 	"gui.jsblock.config.listview.title.java_cpp_communication": "Java-C++ Communication Method",
 	"gui.jsblock.config.listview.title.script_debug_mode": "Script debug mode",
 	"gui.jsblock.config.listview.title.script_show_log_source": "Show log statement source",
+	"gui.jsblock.config.listview.title.use_vanilla_font": "Use Vanilla font for JCM Blocks",
 	"gui.jsblock.config.listview.widget.open": "Open",
 	"gui.jsblock.config.reset": "Reset config",
 	"gui.jsblock.config.save": "Save config",

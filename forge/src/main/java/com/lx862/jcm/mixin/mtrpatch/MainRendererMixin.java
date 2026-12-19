@@ -5,12 +5,15 @@ import com.lx862.mtrscripting.core.util.render.TransformCapturePool;
 import org.mtr.mapping.holder.Vector3d;
 import org.mtr.mapping.mapper.GraphicsHolder;
 import org.mtr.mod.render.MainRenderer;
+import org.mtr.mod.render.QueuedRenderLayer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(value = MainRenderer.class, remap = false)
+import java.util.function.BiConsumer;
+
+@Mixin(value = MainRenderer.class, remap = false, priority = 1100)
 public class MainRendererMixin {
     @Inject(method = "render(Lorg/mtr/mapping/mapper/GraphicsHolder;Lorg/mtr/mapping/holder/Vector3d;)V", at = @At("HEAD"))
     private static void jsblock$updateRenderingShadow(GraphicsHolder graphicsHolder, Vector3d offset, CallbackInfo ci) {

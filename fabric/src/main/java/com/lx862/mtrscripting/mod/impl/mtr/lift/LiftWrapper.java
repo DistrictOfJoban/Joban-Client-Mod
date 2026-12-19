@@ -21,6 +21,7 @@ import java.util.List;
 public class LiftWrapper {
     private final Lift liftObject;
     private final List<Floor> floors;
+    private final Floor currentFloor;
     private final ScriptVector3f pos;
     private final boolean shouldRender;
     private final long id;
@@ -68,6 +69,15 @@ public class LiftWrapper {
         /* Populate floors */
         populateFloors(this.floors, liftWrapper.getLift(), worldView);
         this.floors.sort((e, f) -> e.index - f.index);
+
+        Floor currentFloor = null;
+        for(Floor floor : this.floors) {
+            if(floor.isCurrentFloor()) {
+                currentFloor = floor;
+                break;
+            }
+        }
+        this.currentFloor = currentFloor;
     }
 
     private void computeDoorwayOpenability() {
@@ -169,6 +179,10 @@ public class LiftWrapper {
 
     public List<Floor> getFloors() {
         return new ArrayList<>(this.floors);
+    }
+
+    public Floor getCurrentFloor() {
+        return this.currentFloor;
     }
 
     public boolean isClientPlayerRiding() {

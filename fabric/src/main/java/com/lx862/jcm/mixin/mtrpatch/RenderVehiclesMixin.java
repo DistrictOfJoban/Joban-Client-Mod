@@ -17,6 +17,8 @@ import org.mtr.mod.render.PositionAndRotation;
 import org.mtr.mod.render.RenderVehicles;
 import org.mtr.mod.render.StoredMatrixTransformations;
 import org.mtr.mod.resource.VehicleResource;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Coerce;
@@ -62,5 +64,13 @@ public class RenderVehiclesMixin {
     @Inject(method = "lambda$render$12", at = @At("HEAD"), cancellable = true)
     private static void jsblock$hideRidingTrainModel(StoredMatrixTransformations storedMatrixTransformations, VehicleExtension vehicle, int carNumber, int[] scrollingDisplayIndexTracker, PositionAndRotation absoluteVehicleCarPositionAndRotation, ObjectArrayList openDoorways, boolean fromResourcePackCreator, ObjectArrayList previousGangwayPositionsList, ObjectArrayList previousBarrierPositionsList, VehicleResource vehicleResource, PositionAndRotation vehicleCarRenderingPositionAndRotation, Vector3d offsetVector, ObjectObjectImmutablePair vehicleCarDetails, double oscillationAmount, int modelIndex, DynamicVehicleModel model, CallbackInfo ci) {
         if(JCMClientConfig.INSTANCE.mtrPatch.hideRidingVehicle.value() && VehicleRidingMovement.isRiding(vehicle.getId())) ci.cancel();
+    }
+
+    @WrapOperation(method = "lambda$render$13", at = @At(value = "INVOKE", target = "Lorg/mtr/mod/render/RenderVehicles;renderPlayer(Lorg/mtr/mapping/holder/Entity;IDDLorg/mtr/mapping/holder/Vector3d;Lorg/mtr/mapping/holder/Vector3d;Ljava/lang/Double;Lorg/mtr/mod/render/PositionAndRotation;Lorg/mtr/mod/render/PositionAndRotation;Lorg/mtr/mapping/holder/Vector3d;)V"))
+    private static void jsblock$hideOtherPlayers(Entity entity, int ridingCar, double minZ, double maxZ, Vector3d playerOffsetVector, Vector3d offsetVector, Double offsetRotation, PositionAndRotation playerCarPositionAndRotation, PositionAndRotation ridingCarPositionAndRotation, Vector3d cameraShakeOffset, Operation<Void> original) {
+        if(JCMClientConfig.INSTANCE.mtrPatch.hideOtherPlayersInVehicle.value()) {
+            return;
+        }
+        original.call(entity, ridingCar, minZ, maxZ, playerOffsetVector, offsetVector, offsetRotation, playerCarPositionAndRotation, ridingCarPositionAndRotation, cameraShakeOffset);
     }
 }

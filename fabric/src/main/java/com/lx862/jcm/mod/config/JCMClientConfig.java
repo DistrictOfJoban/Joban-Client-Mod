@@ -17,6 +17,9 @@ public class JCMClientConfig extends ReflectiveConfig {
     @Comment("Reveal additional debug logs to aid troubleshooting")
     public final TrackedValue<Boolean> debugMode = value(false);
 
+    @Comment("Use Minecraft's Vanilla Font instead for JCM blocks")
+    public final TrackedValue<Boolean> useVanillaFont = value(false);
+
     @Comment("Config related to the scripting feature in JCM")
     public final Scripting scripting = new Scripting();
 
@@ -77,6 +80,9 @@ public class JCMClientConfig extends ReflectiveConfig {
         @Comment("Useful for cab-view video recording, where the appearance of the vehicle model may be an obstruction.")
         public final TrackedValue<Boolean> hideRidingVehicle = value(false);
 
+        @Comment("Hide other players riding in a vehicle. (Fabric only)")
+        public final TrackedValue<Boolean> hideOtherPlayersInVehicle = value(false);
+
         @Comment("Whether to show platform/siding tooltip when hovered in MTR Dashboard.")
         public final TrackedValue<Boolean> showDashboardTooltip = value(true);
 
@@ -95,7 +101,7 @@ public class JCMClientConfig extends ReflectiveConfig {
 
         @Comment("Rail Culling Improvements")
         @ChangeWarning(folk.sisby.kaleido.lib.quiltconfig.api.metadata.ChangeWarning.Type.Experimental)
-        public final TrackedValue<Boolean> railCullingImprovement = value(false);
+        public final TrackedValue<Boolean> railCullPatch = value(true);
     }
 
     public static void init() {

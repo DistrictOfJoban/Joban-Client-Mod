@@ -31,7 +31,13 @@ public abstract class AbstractScriptContext {
     }
 
     public void setDebugInfo(String key, @ValueNullable Object value) {
-        debugInfoMap.put(key, value);
+        if(value == null) {
+            debugInfoMap.remove(key);
+        } else if(value instanceof com.lx862.mtrscripting.core.util.GraphicsTexture) {
+            debugInfoMap.put(key, value);
+        } else {
+            debugInfoMap.put(key, String.valueOf(value));
+        }
     }
 
     @ApiInternal

@@ -286,5 +286,15 @@
     "lore.jsblock.tml_emg_stop_button_wall": "MTR屯馬線の駅で見られる、装飾的な壁掛け式非常停止ボタンです。",
     "lore.jsblock.train_model_e44": "改修工事前の九広鉄路メトロキャメル電車の模型です。",
     "lore.jsblock.url_emg_stop_button_wall": "MTRの旧香港地下鉄の駅で見られる、装飾的な壁掛け式非常停止ボタンです。",
-    "lore.jsblock.water_machine": "ウォーターボトルに水を補充する機械。ボトルは各自持ち込みです。"
+    "lore.jsblock.water_machine": "ウォーターボトルに水を補充する機械。ボトルは各自持ち込みです。",
+    "gui.jsblock.eyecandy.listview.widget.choose": "選択",
+    "gui.jsblock.eyecandy.listview.widget.edit": "🖉",
+    "gui.jsblock.eyecandy.listview.widget.selected": "選択済み",
+    "gui.jsblock.eyecandy.subtitle": "選択済み > %s",
+    "gui.jsblock.eyecandy.title": "オブジェクトを選択",
+    "gui.jsblock.eyecandy.listview.widget.not_validated": "1つ以上の設定項目にエラーが含まれています",
+    "gui.jsblock.config.listview.title.allow_camera_lowering": "スニーク使用時にカメラの高さを低くする。",
+    "gui.jsblock.eyecandy.custom_config.title": "オブジェクト設定",
+    "gui.jsblock.eyecandy.custom_config.edit": "設定の編集",
+    "gui.jsblock.config.listview.title.use_vanilla_font": "JCMブロックにバニラフォントを使用する"
 }

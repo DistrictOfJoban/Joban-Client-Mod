@@ -40,6 +40,7 @@ public class ClientConfigScreen extends TitledScreen implements GuiHelper {
     private final WidgetSet bottomRowWidget;
     private final CheckboxWidgetExtension disableRenderingButton;
     private final CheckboxWidgetExtension disableRailRenderingButton;
+    private final CheckboxWidgetExtension useVanillaFontCheckbox;
     private final CheckboxWidgetExtension hideRidingVehicleButton;
     private final CheckboxWidgetExtension allowCameraLoweringButton;
     private final CheckboxWidgetExtension debugModeButton;
@@ -62,6 +63,7 @@ public class ClientConfigScreen extends TitledScreen implements GuiHelper {
 
         this.disableRenderingButton = checkboxForConfig(JCMClientConfig.INSTANCE.disableRendering);
         this.disableRailRenderingButton = checkboxForConfig(JCMClientConfig.INSTANCE.mtrPatch.disableRailRendering);
+        this.useVanillaFontCheckbox = checkboxForConfig(JCMClientConfig.INSTANCE.useVanillaFont);
         this.hideRidingVehicleButton = checkboxForConfig(JCMClientConfig.INSTANCE.mtrPatch.hideRidingVehicle);
         this.allowCameraLoweringButton = checkboxForConfig(JCMClientConfig.INSTANCE.mtrPatch.allowCameraLowering);
         this.debugModeButton = checkboxForConfig(JCMClientConfig.INSTANCE.debugMode);

@@ -177,7 +177,11 @@ public class TextWrapper extends PIDSDrawCall<TextWrapper> {
     }
 
     public TextWrapper shadowed() {
-        this.shadow = true;
+        return shadowed(true);
+    }
+
+    public TextWrapper shadowed(boolean bl) {
+        this.shadow = bl;
         return this;
     }
 
@@ -233,22 +237,41 @@ public class TextWrapper extends PIDSDrawCall<TextWrapper> {
     }
 
     public TextWrapper italic() {
-        this.styleItalic = true;
+        return italic(true);
+    }
+
+    public TextWrapper italic(boolean bl) {
+        this.styleItalic = bl;
         return this;
     }
 
     public TextWrapper bold() {
-        this.styleBold = true;
+        return bold(true);
+    }
+
+    public TextWrapper bold(boolean bl) {
+        this.styleBold = bl;
         return this;
     }
 
     public TextWrapper color(int color) {
-        this.color = color;
+        this.color = 0xFF000000 | color;
         return this;
     }
 
     public TextWrapper naturalLight() {
-        this.naturalLight = true;
+        return naturalLight(true);
+    }
+
+    public TextWrapper naturalLight(boolean bl) {
+        this.naturalLight = bl;
+        return this;
+    }
+
+    public TextWrapper alpha(float alpha) {
+        if(alpha < 0 || alpha > 1) throw new IllegalArgumentException("Alpha [" + alpha + "] out of range 0.0 - 1.0!");
+        int alphaValue = Math.round(alpha*255);
+        this.color = (alphaValue << 24) | (color & 0x00FFFFFF);
         return this;
     }
 
@@ -377,6 +400,10 @@ public class TextWrapper extends PIDSDrawCall<TextWrapper> {
         } else if(this.alignment == 1) {
             startX -= totalW;
         }
+        /* Upstream 2.3.1: flip Z around the draw so the shadow renders
+           behind the text. */
+        graphicsHolder.push();
+        graphicsHolder.scale(1, 1, -1);
         if(this.jcm$bgColor != 0) {
             /* Round 16 (channel R): route the line through the real
                TextRenderer with a backgroundColor — MTR's GraphicsHolder
@@ -390,6 +417,7 @@ public class TextWrapper extends PIDSDrawCall<TextWrapper> {
         } else {
             graphicsHolder.drawText(text, startX, y, color, shadow, light);
         }
+        graphicsHolder.pop();
     }
 
     /** The round-16 background-rect draw: TextRenderer.draw(String, …,

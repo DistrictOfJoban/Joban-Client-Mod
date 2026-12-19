@@ -2,6 +2,7 @@ package com.lx862.mtrscripting.core.integration;
 
 import com.lx862.jcm.mapping.LoaderImplClient;
 import com.lx862.mtrscripting.core.annotation.ApiInternal;
+import com.lx862.mtrscripting.core.annotation.ValueNullable;
 import com.lx862.mtrscripting.core.util.ScriptVector3f;
 import org.mtr.mapping.holder.Entity;
 import org.mtr.mapping.holder.LivingEntity;
@@ -15,12 +16,12 @@ public class EntityWrapper {
         this.entity = entity;
     }
 
-    public String displayName() {
-        return this.entity.getDisplayName().getString();
-    }
-
     public String name() {
         return this.entity.getName().getString();
+    }
+
+    public String displayName() {
+        return this.entity.getDisplayName().getString();
     }
 
     public String uuid() {
@@ -60,5 +61,24 @@ public class EntityWrapper {
 
     public ScriptVector3f velocity() {
         return new ScriptVector3f(LoaderImplClient.getEntityVelocity(entity));
+    }
+
+    public @ValueNullable EntityWrapper ridingEntity() {
+        Entity et = entity.getVehicle();
+        if(et == null) return null;
+        return new EntityWrapper(et);
+    }
+
+    public boolean isNoClip() {
+        return entity.getNoClipMapped();
+    }
+
+    public boolean isDead() {
+        return !entity.isAlive();
+    }
+
+    @Override
+    public String toString() {
+        return "EntityWrapper[uuid=" + this.uuid() + ", name=" + name() + "]";
     }
 }

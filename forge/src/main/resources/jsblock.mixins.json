@@ -20,6 +20,7 @@
     "mtrpatch.PlayerEntityMixin",
     "mtrpatch.DashboardListSelectorScreenMixin",
     "mtrpatch.RenderRailwaySignMixin",
+    "mtrpatch.RenderPIDSMixin",
     "mtrpatch.SignResourceSchemaMixin",
     "mtrpatch.CustomResourceLoaderMixin",
     "mtrpatch.CustomResourceToolsMixin",
@@ -34,7 +35,9 @@
     "mtrpatch.RailMathMixin",
     "mtrpatch.RawMeshMixin",
     "mtrpatch.RenderRailsMixin",
+    "mtrpatch.RenderLiftsMixin",
     "mtrpatch.RenderVehiclesMixin",
+    "mtrpatch.SavedRailBaseMixin",
     "mtrpatch.VehicleResourceMixin",
     "mtrpatch.VehicleSelectorScreenMixin",
     "mtrpatch.WidgetMapMixin"
