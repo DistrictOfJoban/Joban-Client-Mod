@@ -1,5 +1,14 @@
 # 更新日志 / Changelog
 
+## 2.3.1-1.0.8-mtr4.0.x 系列（与 port/mtr-4.1.0 的 mtr4.1.x 系列同一 Release：v2.3.1-1.0.8）
+
+- **【上游 2.3.1 同步】**：本线合并上游 JCM v2.3.1（MTR 4.0.5）全部源码变更：
+  - **脚本 API**：`QuadDrawCall.light()` / `alpha()`，`Text.alpha()`、`Texture.alpha()`；`Text`/`Texture` 的 `italic`、`bold`、`shadowed`、`naturalLight` 布尔重载；`Text.shadowed()` 阴影绘制顺序修复；`EntityWrapper.isNoClip()`、`isDead()`、`ridingEntity()`；`PlayerEntityWrapper.health()`、`maxHealth()`、`isInLava()`；`LiftWrapper.getCurrentFloor()`；车辆脚本 `isRendered()`/`isCarRendered()` 在乘坐本车时返回 true；`ctx.setDebugInfo` 捕获调用时的字符串；脚本类黑白名单收紧。
+  - **通用**：新增“隐藏正在乘坐车辆的玩家”（Fabric 限定）；JCM 的“Vanilla 字体”开关从 MTR 的“Use MTR Font”中独立出来，默认开启；修复 PIDS Projector 预览/放弃时清空已选平台；修复数字输入框输入字母崩溃；修复畸形 Sound Looper 配置反复崩服；修复 Fare Saver 的 Prefix/Currency 功能；修复 Forge 版与 Fabric 版行为不一致的若干问题；Misc 性能改进。
+- **原生 C++**：`native/CMakeLists.txt` 未指定构建类型时默认 `Release`，所有非 Debug 配置启用 `-O3`（GCC/Clang）/`/O2`（MSVC，无 `/O3`）+ `-DNDEBUG`，新增 `-fno-semantic-interposition`、`-fno-math-errno` 与 MSVC `/Gy /Gw`。
+- **说明**：本线未包含 1.0.8 的 PIDS 放置/光照修复——那两个问题只存在于 mtr4.1.x 线（本线使用 `ctx.getPlayerFacing()` 与带光照等级 5 的无参 PIDS1A 构造器）。
+- **验证**：`build` 的 6 个 MC 版本 × fabric/forge 全部 success；原生 `natives` 在 `-O3 -DNDEBUG` 下通过。**本机无法实机启动游戏**，脚本 API 行为以编译 + 上游 2.3.1 源码对照为准。
+
 ## 2.3.0-1.0.8-mtr4.0.x 系列（与 port/mtr-4.1.0 的 mtr4.1.x 系列同一 Release：v2.3.0-1.0.8）
 
 - **本系列（mtr4.0.x / MTR 4.0.5 / 1.17.1–1.20.4）无任何代码变更**，仅为与 mtr4.1.x 系列保持同一 Release 与同一版本号而重新构建。1.0.8 的修复（PIDS 放置崩溃、PIDS 1A 不发光）与原生 C++ 编译器优化只存在于 `port/mtr-4.1.0` 分支：本线的 `Horizontal2MirroredBlock` 一直使用 `ctx.getPlayerFacing()`（水平四向，不可能把 `UP`/`DOWN` 写进 `HORIZONTAL_FACING`），PIDS 1A 也一直使用带光照等级 5 的无参构造器；`native/` 目录在两条线上各自维护，本线不引入这些变更。
