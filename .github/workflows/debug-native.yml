@@ -1,0 +1,31 @@
+name: Debug Native
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  native-test:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Configure, build and run all native tests
+        run: |
+          set -euo pipefail
+          cmake -S native -B native/build -DCMAKE_BUILD_TYPE=Release
+          cmake --build native/build --config Release --parallel 4
+          ctest --test-dir native/build -C Release --output-on-failure > native-test.log 2>&1 || true
+      - name: Commit log
+        run: |
+          git config user.name "debug-bot"
+          git config user.email "debug@local"
+          git add native-test.log
+          git commit -m "debug: native test log" || true
+          git push
