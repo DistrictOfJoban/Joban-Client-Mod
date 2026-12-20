@@ -3,8 +3,6 @@ package com.lx862.amberui.gui.widget;
 import com.lx862.jcm.mod.render.RenderHelper;
 import com.lx862.amberui.gui.GuiHelper;
 import com.lx862.jcm.mod.util.JCMLogger;
-import com.lx862.jcm.mod.util.TextCategory;
-import com.lx862.jcm.mod.util.TextUtil;
 import org.mtr.mapping.holder.MutableText;
 import org.mtr.mapping.mapper.GraphicsHolder;
 import org.mtr.mapping.tool.TextCase;
@@ -28,6 +26,15 @@ public class IntegerTextField extends AlwaysRenderedTextField implements GuiHelp
         this.max = max;
         this.prefix = prefix;
         this.defaultValue = defaultValue;
+        setChangedListener2(newStr -> {
+            if(!newStr.equals("-")) {
+                try {
+                    long value = Long.parseLong(newStr);
+                    changeListener.accept(value);
+                } catch (NumberFormatException ignored) {
+                }
+            }
+        });
     }
 
     public IntegerTextField(int x, int y, int width, int height, int min, int max, int defaultValue, MutableText prefix) {
@@ -44,7 +51,7 @@ public class IntegerTextField extends AlwaysRenderedTextField implements GuiHelp
         boolean bl = super.charTyped2(chr, modifiers);
 
         String newString = getText2();
-        if(newString.equals("-")) return bl;
+        if(newString.equals("-")) return true;
         try {
             int val = Integer.parseInt(newString);
             if(val < min || val > max) {
@@ -73,15 +80,6 @@ public class IntegerTextField extends AlwaysRenderedTextField implements GuiHelp
 
     public void onChange(Consumer<Long> callback) {
         this.changeListener = callback;
-    }
-
-    @Override
-    public void setText2(String s) {
-        try {
-            long value = Long.parseLong(s);
-            super.setText2(s);
-            if(this.changeListener != null) this.changeListener.accept(value);
-        } catch (NumberFormatException ignored) {}
     }
 
     protected void drawPrefix(GraphicsHolder graphicsHolder) {
