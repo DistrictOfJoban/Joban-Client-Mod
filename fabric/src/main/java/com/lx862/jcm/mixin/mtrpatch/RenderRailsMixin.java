@@ -91,8 +91,8 @@ public class RenderRailsMixin {
             Box railCullingBoundary = JCMPatchForMTR.clampBoundingBoxToRenderDistance(
                     new Vector3d(camera.getX(), camera.getY(), camera.getZ()),
                     MinecraftClientHelper.getRenderDistance(),
-                    railWrapper.startVector.x, railWrapper.startVector.y, railWrapper.startVector.z,
-                    railWrapper.endVector.x, railWrapper.endVector.y, railWrapper.endVector.z
+                    railWrapper.startVector.x - 3, railWrapper.startVector.y, railWrapper.startVector.z - 3,
+                    railWrapper.endVector.x + 3, railWrapper.endVector.y, railWrapper.endVector.z + 3
             );
 
             boolean shouldRender = JCMPatchForMTR.shouldSkipCullingTask(
