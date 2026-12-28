@@ -20,7 +20,9 @@ public class RVPIDSRenderer extends PIDSRenderer<RVPIDSBlockEntity> {
         storedMatrixTransformations.add(graphicsHolderNew -> {
             graphicsHolderNew.translate(-0.21, -0.14, -0.128);
         });
-        pidsPreset.render(blockEntity, graphicsHolder, storedMatrixTransformations, world, blockEntity.getPos2(), facing, targetPlatformIds, arrivals, rowHidden, tickDelta, 0, 0, 136, 76, light);
+        PIDSPresetBase.PIDSDrawContext drawContext = new PIDSPresetBase.PIDSDrawContext(blockEntity, graphicsHolder, storedMatrixTransformations, world, blockEntity.getPos2(), facing, targetPlatformIds, arrivals, rowHidden, tickDelta, 0, 0, 136, 76, light);
+        pidsPreset.update(drawContext);
+        pidsPreset.draw(drawContext);
     }
 
     @Override

@@ -1,6 +1,5 @@
 package com.lx862.jcm.mod.render.block;
 
-import com.lx862.jcm.mod.block.entity.LCDPIDSBlockEntity;
 import com.lx862.jcm.mod.block.entity.PIDS1ABlockEntity;
 import com.lx862.jcm.mod.data.pids.PIDSManager;
 import com.lx862.jcm.mod.data.pids.preset.PIDSPresetBase;
@@ -20,7 +19,10 @@ public class PIDS1ARenderer extends PIDSRenderer<PIDS1ABlockEntity> {
         storedMatrixTransformations.add(graphicsHolderNew -> {
             graphicsHolderNew.translate(-0.47, -0.155, -0.130);
         });
-        pidsPreset.render(blockEntity, graphicsHolder, storedMatrixTransformations, world, blockEntity.getPos2(), facing, targetPlatformIds, arrivals, rowHidden, tickDelta, 0, 0, 186, 60, light);
+
+        PIDSPresetBase.PIDSDrawContext drawContext = new PIDSPresetBase.PIDSDrawContext(blockEntity, graphicsHolder, storedMatrixTransformations, world, blockEntity.getPos2(), facing, targetPlatformIds, arrivals, rowHidden, tickDelta, 0, 0, 186, 60, light);
+        pidsPreset.update(drawContext);
+        pidsPreset.draw(drawContext);
     }
 
     @Override

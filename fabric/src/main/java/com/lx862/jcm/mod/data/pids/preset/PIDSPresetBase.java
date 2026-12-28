@@ -60,5 +60,31 @@ public abstract class PIDSPresetBase implements RenderHelper {
     public abstract int getTextColor();
     public abstract boolean isRowHidden(int row);
 
-    public abstract void render(PIDSBlockEntity be, GraphicsHolder graphicsHolder, StoredMatrixTransformations storedMatrixTransformations, World world, BlockPos pos, Direction facing, LongImmutableList targetPlatformIds, ObjectArrayList<ArrivalResponse> arrivals, boolean[] rowHidden, float tickDelta, int x, int y, int width, int height, int light);
+    /**
+     * Use {@link #update(PIDSDrawContext)} and {@link #draw(PIDSDrawContext)} instead.
+     */
+    @Deprecated
+    public void render(PIDSBlockEntity be, GraphicsHolder graphicsHolder, StoredMatrixTransformations storedMatrixTransformations, World world, BlockPos pos, Direction facing, LongImmutableList targetPlatformIds, ObjectArrayList<ArrivalResponse> arrivals, boolean[] rowHidden, float tickDelta, int x, int y, int width, int height, int light) {
+        PIDSDrawContext pidsDrawContext = new PIDSDrawContext(be, graphicsHolder, storedMatrixTransformations, world, pos, facing, targetPlatformIds, arrivals, rowHidden, tickDelta, x, y, width, height, light);
+        update(pidsDrawContext);
+        draw(pidsDrawContext);
+    }
+
+    /**
+     * Update the PIDS state (e.g. Invoking scripts). This should only be called once per frame.
+     */
+    public void update(PIDSDrawContext context) {}
+
+    /**
+     * Draw the PIDS out.
+     */
+    public void draw(PIDSDrawContext context) {}
+
+    public record PIDSDrawContext(
+          PIDSBlockEntity blockEntity, GraphicsHolder graphicsHolder, StoredMatrixTransformations transformation,
+          World world, BlockPos pos, Direction facing,
+          LongImmutableList targetPlatformIds, ObjectArrayList<ArrivalResponse> arrivals, boolean[] rowHidden,
+          float tickDelta,
+          int x, int y, int width, int height, int light
+    ) {}
 }

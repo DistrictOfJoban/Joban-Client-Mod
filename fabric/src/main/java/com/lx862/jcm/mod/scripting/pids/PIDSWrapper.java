@@ -1,14 +1,13 @@
 package com.lx862.jcm.mod.scripting.pids;
 
 import com.lx862.jcm.mod.block.entity.PIDSBlockEntity;
+import com.lx862.jcm.mod.data.pids.preset.PIDSPresetBase;
 import com.lx862.mtrscripting.core.annotation.ApiInternal;
 import com.lx862.mtrscripting.core.annotation.ValueNullable;
 import com.lx862.mtrscripting.core.util.ScriptVector3f;
 import com.lx862.mtrscripting.mod.impl.mtr.pids.ArrivalsWrapper;
 import org.mtr.core.data.Station;
-import org.mtr.core.operation.ArrivalResponse;
 import org.mtr.libraries.it.unimi.dsi.fastutil.longs.LongImmutableList;
-import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import org.mtr.mapping.holder.BlockPos;
 import org.mtr.mod.InitClient;
 
@@ -27,19 +26,19 @@ public class PIDSWrapper {
     public final int height;
 
     @ApiInternal
-    public PIDSWrapper(PIDSBlockEntity be, LongImmutableList targetPlatformIds, ObjectArrayList<ArrivalResponse> arrivalsResponse, int width, int height) {
-        this.be = be;
+    public PIDSWrapper(PIDSPresetBase.PIDSDrawContext context) {
+        this.be = context.blockEntity();
         this.type = be.getPIDSType();
-        this.width = width;
-        this.height = height;
+        this.width = context.width();
+        this.height = context.height();
         this.rows = be.getRowAmount();
-        this.targetPlatformIds = targetPlatformIds;
+        this.targetPlatformIds = context.targetPlatformIds();
 
         this.blockPos = be.getPos2();
         this.isPlatformNumberHidden = be.platformNumberHidden();
         this.isAutoDetectPlatform = be.getPlatformIds().isEmpty();
 
-        this.arrivalsWrapper = new ArrivalsWrapper(arrivalsResponse);
+        this.arrivalsWrapper = new ArrivalsWrapper(context.arrivals());
     }
 
     public LongImmutableList getTargetPlatformIds() {

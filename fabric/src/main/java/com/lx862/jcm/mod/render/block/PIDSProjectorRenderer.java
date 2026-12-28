@@ -40,7 +40,7 @@ public class PIDSProjectorRenderer extends PIDSRenderer<PIDSProjectorBlockEntity
         // Draw projection effect
         if(showOutline && blockEntity.getRotateX() == 0 && blockEntity.getRotateY() == 0 && blockEntity.getRotateZ() == 0) {
             MainRenderer.scheduleRender(QueuedRenderLayer.LINES, (graphicsHolderNew, offset) -> {
-//              graphicsHolderNew.push(); // Applied with storedMatrixTransformations.transform
+//              graphicsHolderNew.push(); // Applied with transformation.transform
                 storedMatrixTransformations.transform(graphicsHolderNew, offset);
                 graphicsHolderNew.createVertexConsumer(RenderLayer.getLines());
 
@@ -59,12 +59,14 @@ public class PIDSProjectorRenderer extends PIDSRenderer<PIDSProjectorBlockEntity
             graphicsHolderNew.scale(appliedScale, appliedScale, appliedScale);
         });
 
-        pidsPreset.render(blockEntity, graphicsHolder, newMatrices.copy(), world, blockEntity.getPos2(), facing, targetPlatformIds, arrivals, rowHidden, tickDelta, 0, 0, 136, 76, light);
+        PIDSPresetBase.PIDSDrawContext drawContext = new PIDSPresetBase.PIDSDrawContext(blockEntity, graphicsHolder, newMatrices.copy(), world, blockEntity.getPos2(), facing, targetPlatformIds, arrivals, rowHidden, tickDelta, 0, 0, 136, 76, light);
+        pidsPreset.update(drawContext);
+        pidsPreset.draw(drawContext);
 
         // Border
         if(showOutline) {
             MainRenderer.scheduleRender(QueuedRenderLayer.LIGHT, (graphicsHolderNew, offset) -> {
-//            graphicsHolderNew.push(); // Applied with storedMatrixTransformations.transform
+//            graphicsHolderNew.push(); // Applied with transformation.transform
                 newMatrices.transform(graphicsHolderNew, offset);
                 graphicsHolderNew.scale(PIDSPresetBase.BASE_SCALE, PIDSPresetBase.BASE_SCALE, PIDSPresetBase.BASE_SCALE);
                 graphicsHolderNew.createVertexConsumer(RenderLayer.getBeaconBeam(Constants.id("textures/block/light_1.png"), false));

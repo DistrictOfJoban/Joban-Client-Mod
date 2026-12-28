@@ -2,12 +2,11 @@ package com.lx862.jcm.mod.data.pids.preset.components;
 
 import com.google.gson.JsonObject;
 import com.lx862.jcm.mod.data.KVPair;
-import com.lx862.jcm.mod.data.pids.preset.PIDSContext;
+import com.lx862.jcm.mod.data.pids.preset.PIDSPresetBase;
 import com.lx862.jcm.mod.data.pids.preset.components.base.PIDSComponent;
 import com.lx862.jcm.mod.data.pids.preset.components.base.TextComponent;
 import org.mtr.mapping.holder.Direction;
 import org.mtr.mapping.mapper.GraphicsHolder;
-import org.mtr.mapping.mapper.GuiDrawing;
 import org.mtr.mapping.mapper.WorldHelper;
 
 public class ClockComponent extends TextComponent {
@@ -25,8 +24,8 @@ public class ClockComponent extends TextComponent {
     }
 
     @Override
-    public void render(GraphicsHolder graphicsHolder, GuiDrawing guiDrawing, Direction facing, PIDSContext context) {
-        long timeNow = WorldHelper.getTimeOfDay(context.world) + 6000;
+    public void render(GraphicsHolder graphicsHolder, Direction facing, PIDSPresetBase.PIDSDrawContext context) {
+        long timeNow = WorldHelper.getTimeOfDay(context.world()) + 6000;
         long hours = timeNow / 1000;
         long minutes = (long)Math.floor((timeNow - (hours * 1000)) / 16.8);
         String str = "";
@@ -38,7 +37,7 @@ public class ClockComponent extends TextComponent {
         if(showMin) str += String.format("%02d", minutes % 60);
         if(showMin && showAMPM) str += (" ");
         if(showAMPM) str += ((hours % 24 >= 12) ? "PM" : "AM");
-        drawText(graphicsHolder, guiDrawing, facing, str);
+        drawText(graphicsHolder, facing, str);
     }
 
     public static PIDSComponent parseComponent(double x, double y, double width, double height, JsonObject jsonObject) {

@@ -2,7 +2,7 @@ package com.lx862.jcm.mod.data.pids.preset.components;
 
 import com.google.gson.JsonObject;
 import com.lx862.jcm.mod.data.KVPair;
-import com.lx862.jcm.mod.data.pids.preset.PIDSContext;
+import com.lx862.jcm.mod.data.pids.preset.PIDSPresetBase;
 import com.lx862.jcm.mod.data.pids.preset.components.base.PIDSComponent;
 import com.lx862.jcm.mod.data.pids.preset.components.base.TextComponent;
 import com.lx862.jcm.mod.render.text.TextAlignment;
@@ -11,7 +11,6 @@ import org.mtr.core.operation.ArrivalResponse;
 import org.mtr.core.tool.Utilities;
 import org.mtr.mapping.holder.Direction;
 import org.mtr.mapping.mapper.GraphicsHolder;
-import org.mtr.mapping.mapper.GuiDrawing;
 
 public class PlatformComponent extends TextComponent {
     private final int arrivalIndex;
@@ -21,12 +20,12 @@ public class PlatformComponent extends TextComponent {
     }
 
     @Override
-    public void render(GraphicsHolder graphicsHolder, GuiDrawing guiDrawing, Direction facing, PIDSContext context) {
-        ArrivalResponse arrival = Utilities.getElement(context.arrivals, arrivalIndex);
+    public void render(GraphicsHolder graphicsHolder, Direction facing, PIDSPresetBase.PIDSDrawContext context) {
+        ArrivalResponse arrival = Utilities.getElement(context.arrivals(), arrivalIndex);
         if(arrival == null) return;
 
         graphicsHolder.translate(width / 1.6, 2, 0);
-        drawText(graphicsHolder, guiDrawing, facing, arrival.getPlatformName());
+        drawText(graphicsHolder, facing, arrival.getPlatformName());
     }
 
     public static PIDSComponent parseComponent(double x, double y, double width, double height, JsonObject jsonObject) {

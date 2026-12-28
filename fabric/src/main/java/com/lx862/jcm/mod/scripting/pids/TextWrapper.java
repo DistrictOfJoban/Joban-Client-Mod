@@ -205,7 +205,7 @@ public class TextWrapper extends PIDSDrawCall<TextWrapper> {
     @Override
     public void run(World world, GraphicsHolder graphicsHolder, Vector3d offset, StoredMatrixTransformations storedMatrixTransformations, Direction facing, int light) {
         final int textLight = this.naturalLight ? light : MAX_RENDER_LIGHT;
-//      graphicsHolder.push(); // Applied with storedMatrixTransformations.transform
+//      graphicsHolder.push(); // Applied with transformation.transform
         storedMatrixTransformations.transform(graphicsHolder, offset);
         graphicsHolder.scale((float)this.scale, (float)this.scale, (float)this.scale);
 
@@ -246,7 +246,7 @@ public class TextWrapper extends PIDSDrawCall<TextWrapper> {
                 texts.add(getFormattedText(curLine.toString()));
             }
         } else {
-            texts.add(getFormattedText(this.textContent));
+            texts.add(originalText);
         }
 
         if(this.overflowMode == 4 && actualW > this.w) { // Marquee

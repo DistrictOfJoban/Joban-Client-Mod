@@ -107,7 +107,7 @@ public class TextureWrapper extends PIDSDrawCall<TextureWrapper> {
 
     @Override
     public void run(World world, GraphicsHolder graphicsHolder, Vector3d offset, StoredMatrixTransformations storedMatrixTransformations, Direction facing, int light) {
-        //          graphicsHolderNew.push(); // Applied with storedMatrixTransformations.transform
+        //          graphicsHolderNew.push(); // Applied with transformation.transform
         storedMatrixTransformations.transform(graphicsHolder, offset);
         RenderHelper.drawTexture(graphicsHolder, 0, 0, 0, (float)this.w, (float)this.h, this.u1, this.v1, this.u2, this.v2, facing, this.color, this.naturalLight ? light : MAX_RENDER_LIGHT);
         graphicsHolder.pop();

@@ -3,11 +3,10 @@ package com.lx862.jcm.mod.data.pids.preset.components;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.lx862.jcm.mod.data.KVPair;
-import com.lx862.jcm.mod.data.pids.preset.PIDSContext;
+import com.lx862.jcm.mod.data.pids.preset.PIDSPresetBase;
 import com.lx862.jcm.mod.data.pids.preset.components.base.PIDSComponent;
 import org.mtr.mapping.holder.Direction;
 import org.mtr.mapping.mapper.GraphicsHolder;
-import org.mtr.mapping.mapper.GuiDrawing;
 import org.mtr.mod.InitClient;
 
 import java.util.ArrayList;
@@ -31,17 +30,17 @@ public class CycleComponent extends PIDSComponent {
     }
 
     @Override
-    public void render(GraphicsHolder graphicsHolder, GuiDrawing guiDrawing, Direction facing, PIDSContext context) {
+    public void render(GraphicsHolder graphicsHolder, Direction facing, PIDSPresetBase.PIDSDrawContext context) {
         List<PIDSComponent> filteredComponents = components.stream().filter(e -> e.canRender(context)).collect(Collectors.toList());
         if(filteredComponents.isEmpty()) return;
 
         if(cycleTime == -1 && !filteredComponents.isEmpty()) {
-            filteredComponents.get(0).render(graphicsHolder, guiDrawing, facing, context); // Render first available component
+            filteredComponents.get(0).render(graphicsHolder, facing, context); // Render first available component
         } else {
             int currentComponentIndex = (int) ((int)(InitClient.getGameTick() % (cycleTime * filteredComponents.size())) / cycleTime);
 
             PIDSComponent component = filteredComponents.get(currentComponentIndex);
-            component.render(graphicsHolder, guiDrawing, facing, context);
+            component.render(graphicsHolder, facing, context);
         }
     }
 

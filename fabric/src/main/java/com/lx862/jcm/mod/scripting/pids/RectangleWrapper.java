@@ -60,7 +60,7 @@ public class RectangleWrapper extends PIDSDrawCall<RectangleWrapper> {
 
     @Override
     public void run(World world, GraphicsHolder graphicsHolder, Vector3d offset, StoredMatrixTransformations storedMatrixTransformations, Direction facing, int light) {
-        //          graphicsHolderNew.push(); // Applied with storedMatrixTransformations.transform
+        //          graphicsHolderNew.push(); // Applied with transformation.transform
         storedMatrixTransformations.transform(graphicsHolder, offset);
         RenderHelper.drawTexture(graphicsHolder, 0, 0, 0, (float)this.w, (float)this.h, 0, 0, 1, 1, facing, ARGB_BLACK + this.color, this.naturalLight ? light : MAX_RENDER_LIGHT);
         graphicsHolder.pop();

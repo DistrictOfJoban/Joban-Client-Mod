@@ -2,7 +2,7 @@ package com.lx862.jcm.mod.data.pids.preset.components;
 
 import com.google.gson.JsonObject;
 import com.lx862.jcm.mod.data.KVPair;
-import com.lx862.jcm.mod.data.pids.preset.PIDSContext;
+import com.lx862.jcm.mod.data.pids.preset.PIDSPresetBase;
 import com.lx862.jcm.mod.data.pids.preset.components.base.PIDSComponent;
 import com.lx862.jcm.mod.data.pids.preset.components.base.TextComponent;
 import org.mtr.core.data.Route;
@@ -10,7 +10,6 @@ import org.mtr.core.operation.ArrivalResponse;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import org.mtr.mapping.holder.Direction;
 import org.mtr.mapping.mapper.GraphicsHolder;
-import org.mtr.mapping.mapper.GuiDrawing;
 import org.mtr.mod.InitClient;
 import org.mtr.mod.generated.lang.TranslationProvider;
 
@@ -25,8 +24,8 @@ public class DestinationMessageComponent extends TextComponent {
     }
 
     @Override
-    public void render(GraphicsHolder graphicsHolder, GuiDrawing guiDrawing, Direction facing, PIDSContext context) {
-        ObjectArrayList<ArrivalResponse> arrivals = context.arrivals;
+    public void render(GraphicsHolder graphicsHolder, Direction facing, PIDSPresetBase.PIDSDrawContext context) {
+        ObjectArrayList<ArrivalResponse> arrivals = context.arrivals();
         String displayString;
 
         ArrivalResponse arrival = arrivals.get(arrivalIndex);
@@ -37,7 +36,7 @@ public class DestinationMessageComponent extends TextComponent {
             displayString = (isCjk(displayString, false) ? TranslationProvider.GUI_MTR_ANTICLOCKWISE_VIA_CJK : TranslationProvider.GUI_MTR_ANTICLOCKWISE_VIA).getString(displayString);
         }
 
-        drawText(graphicsHolder, guiDrawing, facing, displayString);
+        drawText(graphicsHolder, facing, displayString);
     }
 
     public PIDSDisplay getDisplayString(ArrivalResponse arrival) {

@@ -5,6 +5,7 @@ This release focuses on bug fixes.
 ## General
 - Fix number text field not reflecting latest value when using backspace.
 - Increase MTR's rail culling boundary (3m padding) to prevent one-block gap resulting in disappearing regular rails.
+- Improve PIDS compatibility with 3rd party JCM addons.
 
 ## Translations
 Translations for JCM is now hosted on [ZiYue's Weblate](https://weblate.ziyuesinicization.site/projects/joban-client-mod/)
