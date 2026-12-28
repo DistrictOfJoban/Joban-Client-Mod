@@ -7,6 +7,9 @@ This release focuses on bug fixes.
 - Increase MTR's rail culling boundary (3m padding) to prevent one-block gap resulting in disappearing regular rails.
 - Improve PIDS compatibility with 3rd party JCM addons.
 
+## Scripting
+- `GlobalRegister` is now available for JCM PIDS.
+
 ## Translations
 Translations for JCM is now hosted on [ZiYue's Weblate](https://weblate.ziyuesinicization.site/projects/joban-client-mod/)
 

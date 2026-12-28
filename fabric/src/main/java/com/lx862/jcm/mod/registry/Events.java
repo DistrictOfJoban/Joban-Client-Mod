@@ -4,6 +4,7 @@ import com.lx862.jcm.mod.JCMClient;
 import com.lx862.jcm.mod.config.JCMClientConfig;
 import com.lx862.jcm.mod.data.JCMServerStats;
 import com.lx862.jcm.mod.extra.JCMPatchForMTR;
+import com.lx862.mtrscripting.core.util.GlobalRegisterJS;
 import com.lx862.mtrscripting.mod.gui.hud.MTRScriptDebugOverlay;
 import com.lx862.jcm.mod.resource.JCMResourceManager;
 import com.lx862.mtrscripting.mod.resource.MtrScriptingResourceManager;
@@ -83,6 +84,7 @@ public class Events {
         JCMScripting.reset();
         MTRContentScripting.reset();
         ModelManagerJS.reset();
+        GlobalRegisterJS.reset();
         MtrScriptingResourceManager.reload();
         JCMResourceManager.reload();
     }
