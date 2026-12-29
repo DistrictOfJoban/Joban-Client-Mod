@@ -24,7 +24,7 @@
     "mtrpatch.OptimizedRendererAccessorMixin",
     "mtrpatch.OptimizedRendererMixin",
     "mtrpatch.OptimizedRendererWrapperAccessorMixin",
-    "mtrpatch.PlayerEntityMixin",
+    "mtrpatch.EntityMixin",
     "mtrpatch.RailMathAccessor",
     "mtrpatch.RailMathMixin",
     "mtrpatch.RawMeshMixin",

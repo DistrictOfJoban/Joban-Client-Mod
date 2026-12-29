@@ -4,6 +4,7 @@ This release focuses on bug fixes.
 
 ## General
 - Fix number text field not reflecting latest value when using backspace.
+- Fix sitting height not updated after leaving the vehicle.
 - Increase MTR's rail culling boundary (3m padding) to prevent one-block gap resulting in disappearing regular rails.
 - Improve PIDS compatibility with 3rd party JCM addons.
 

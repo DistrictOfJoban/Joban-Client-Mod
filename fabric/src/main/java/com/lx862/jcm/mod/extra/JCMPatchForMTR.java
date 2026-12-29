@@ -50,6 +50,8 @@ public class JCMPatchForMTR {
                     }
                 }
                 JCMPatchForMTR.wasSneaking = isPlayerSneaking;
+            } else {
+                JCMPatchForMTR.isSitting = false;
             }
         }
     }
