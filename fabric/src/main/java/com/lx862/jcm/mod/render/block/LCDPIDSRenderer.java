@@ -20,7 +20,9 @@ public class LCDPIDSRenderer extends PIDSRenderer<LCDPIDSBlockEntity> {
         storedMatrixTransformations.add(graphicsHolder1 -> {
             graphicsHolder1.translate(-0.19, -0.125, -0.130);
         });
-        pidsPreset.render(blockEntity, graphicsHolder, storedMatrixTransformations, world, blockEntity.getPos2(), facing, targetPlatformIds, arrivals, rowHidden, tickDelta, 0, 0, 133, 72, light);
+        PIDSPresetBase.PIDSDrawContext drawContext = new PIDSPresetBase.PIDSDrawContext(blockEntity, graphicsHolder, storedMatrixTransformations, world, blockEntity.getPos2(), facing, targetPlatformIds, arrivals, rowHidden, tickDelta, 0, 0, 133, 72, light);
+        pidsPreset.update(drawContext);
+        pidsPreset.draw(drawContext);
     }
 
     @Override

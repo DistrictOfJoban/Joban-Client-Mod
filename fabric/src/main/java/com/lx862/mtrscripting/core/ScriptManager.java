@@ -125,6 +125,7 @@ public class ScriptManager {
             parsedScript.exposeClass("VanillaText", VanillaTextWrapper.class);
             parsedScript.exposeClass("MinecraftClient", MinecraftClientWrapper.class);
             parsedScript.exposeClass("TickableSoundInstance", TickableSoundInstanceJS.class);
+            parsedScript.exposeClass("GlobalRegister", GlobalRegisterJS.class);
 
             parsedScript.exposeClass("ModelDrawCall", ModelDrawCall.class);
             parsedScript.exposeClass("QuadDrawCall", QuadDrawCall.class);

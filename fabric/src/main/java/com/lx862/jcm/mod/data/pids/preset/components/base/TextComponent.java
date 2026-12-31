@@ -7,7 +7,6 @@ import com.lx862.jcm.mod.render.RenderHelper;
 import com.lx862.jcm.mod.render.text.*;
 import org.mtr.mapping.holder.Direction;
 import org.mtr.mapping.mapper.GraphicsHolder;
-import org.mtr.mapping.mapper.GuiDrawing;
 import org.mtr.mod.InitClient;
 import org.mtr.mod.data.IGui;
 
@@ -43,11 +42,11 @@ public abstract class TextComponent extends PIDSComponent {
                 .with("scale", scale);
     }
 
-    protected void drawText(GraphicsHolder graphicsHolder, GuiDrawing guiDrawing, Direction facing, String text) {
-        drawText(graphicsHolder, guiDrawing, facing, new TextInfo(cycleString(text)));
+    protected void drawText(GraphicsHolder graphicsHolder, Direction facing, String text) {
+        drawText(graphicsHolder, facing, new TextInfo(cycleString(text)));
     }
 
-    protected void drawText(GraphicsHolder graphicsHolder, GuiDrawing guiDrawing, Direction facing, TextInfo text) {
+    protected void drawText(GraphicsHolder graphicsHolder, Direction facing, TextInfo text) {
         TextInfo finalText = text.withColor(textColor + ARGB_BLACK).withFont(font).withTextAlignment(textAlignment);
         graphicsHolder.push();
         graphicsHolder.translate(x, y, 0);

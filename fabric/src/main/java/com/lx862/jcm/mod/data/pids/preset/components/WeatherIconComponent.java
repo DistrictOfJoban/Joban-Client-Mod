@@ -2,13 +2,12 @@ package com.lx862.jcm.mod.data.pids.preset.components;
 
 import com.google.gson.JsonObject;
 import com.lx862.jcm.mod.data.KVPair;
-import com.lx862.jcm.mod.data.pids.preset.PIDSContext;
+import com.lx862.jcm.mod.data.pids.preset.PIDSPresetBase;
 import com.lx862.jcm.mod.data.pids.preset.components.base.PIDSComponent;
 import com.lx862.jcm.mod.data.pids.preset.components.base.TextureComponent;
 import org.mtr.mapping.holder.Direction;
 import org.mtr.mapping.holder.Identifier;
 import org.mtr.mapping.mapper.GraphicsHolder;
-import org.mtr.mapping.mapper.GuiDrawing;
 
 public class WeatherIconComponent extends TextureComponent {
     private final Identifier iconSunny;
@@ -22,18 +21,18 @@ public class WeatherIconComponent extends TextureComponent {
     }
 
     @Override
-    public void render(GraphicsHolder graphicsHolder, GuiDrawing guiDrawing, Direction facing, PIDSContext context) {
+    public void render(GraphicsHolder graphicsHolder, Direction facing, PIDSPresetBase.PIDSDrawContext context) {
         Identifier textureId;
-        if(context.world.isThundering()) {
+        if(context.world().isThundering()) {
             textureId = iconThunder;
-        } else if(context.world.isRaining()) {
+        } else if(context.world().isRaining()) {
             textureId = iconRainy;
         } else {
             textureId = iconSunny;
         }
 
         if(textureId != null) {
-            drawTexture(graphicsHolder, guiDrawing, facing, textureId, 0, 0, width, height, ARGB_WHITE);
+            drawTexture(graphicsHolder, facing, textureId, 0, 0, width, height, ARGB_WHITE);
         }
     }
 

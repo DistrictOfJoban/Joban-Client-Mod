@@ -1,5 +1,15 @@
 # 更新日志 / Changelog
 
+## 2.3.2-1.0.16-mtr4.0.x 系列（与 port/mtr-4.1.0 的 mtr4.1.x 系列同一 Release：v2.3.2-1.0.16）
+
+- **【同步上游 JCM v2.3.2】**：
+  - **PIDS 预设渲染管线重构**：`PIDSPresetBase` 新增 `update(PIDSDrawContext)` / `draw(PIDSDrawContext)` 两阶段接口及 `PIDSDrawContext` record；内置 JSON 与脚本 PIDS 预设及全部 PIDS 渲染器（LCD / PIDS 1A / RVP / RVP-SIL / Projector）改为 `update` 一次、`draw` 一次或多次；`PIDSComponent` 及全部组件 `render` 签名改为 `(GraphicsHolder, Direction, PIDSDrawContext)`，移除 `GuiDrawing` 2D 分支；保留已弃用的旧 `render(...)` 作为 `update` + `draw` 的兼容委托。本线原生脚本仍于 `update` 中驱动 `NativeContentDriver.pids`，再执行 JS 渲染函数，`draw` 回放 JS 绘制/声音。
+  - **GlobalRegister 对 PIDS 脚本开放**：`GlobalRegisterJS` 从 `mtrscripting.mod.impl.mtr.util.ante` 迁移到 `mtrscripting.core.util`，改由 `ScriptManager` 统一暴露给全部脚本（含 PIDS），MTR 预设重复注册移除；资源重载时 `GlobalRegisterJS.reset()`。
+  - **坐姿高度修复**：`JCMPatchForMTR.tick` 在禁用镜头下移时重置 `isSitting`；新增 `EntityMixin`（`Entity#getStandingEyeHeight` 注入，仅本地玩家且 `isSitting` 时返回 1.27F）替代本地 `PlayerEntityMixin`，修复离开载具后坐姿视高不恢复，并保留“仅本地玩家生效”的守卫，避免影响远程玩家实体。
+  - **MTR 补丁**：`RenderRailsMixin` 轨道剔除边界在 X/Z 方向各外扩 3m，防止一格间隙导致常规轨道消失；`JCMClientConfig` 移除 `railCullPatch` 的 `Experimental` 警告标注。
+  - **脚本与界面**：`MTRWrapperJS.Data.getConnectedRails` 的 front/back 端点改用 `new Position(pathData.getPosition(railLength))` / `new Position(pathData.getPosition(0))`；PIDS 文本非换行分支复用已格式化文本 `originalText`；数值文本框改用变更监听（`setChangedListener2`）覆盖退格等全部编辑并修复输入 "-" 返回值。
+- **【验证】**：`build`（6 个 MC 版本 × Fabric / Forge）编译打包通过；`Release Build`（带内置编译器与 `-no-compiler` 变体）与 `Aggregate Release` 通过；Native C++ 编译/回归测试通过。
+
 ## 2.3.1-1.0.15-mtr4.0.x 系列（与 port/mtr-4.1.0 的 mtr4.1.x 系列同一 Release：v2.3.1-1.0.15）
 
 - **【补丁 / 2026-12-26 重打包】**：与 4.1 线同步修复内置 `DisplayHelper` 脚本（`assets/mtrsteamloco/scripts/display_helper.js`）：未配置 `offsets` 时误写 `slotCfg.offset` 导致 `slotCfg.offsets` 仍为 undefined 抛错；配置 `paintingSize` 时纵向缩放误用不存在的 `texArea[4]`（应为 `texArea[3]`）导致缩放为 NaN、绘制错位/空白；`create()` 错误分支引用未定义的 `cfg`；`graphicsFor()` 未知槽位给出明确异常。`VehicleWrapper.getThisRouteStops()` 在停靠数据为空或索引越界时提前返回空列表，避免传入负索引。

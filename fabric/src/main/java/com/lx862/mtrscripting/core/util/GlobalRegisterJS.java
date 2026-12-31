@@ -10,14 +10,16 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 */
 
-package com.lx862.mtrscripting.mod.impl.mtr.util.ante;
+package com.lx862.mtrscripting.core.util;
+
+import com.lx862.mtrscripting.core.annotation.ApiInternal;
 
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.Collection;
 
-public class ANTEGlobalRegisterJS {
+public class GlobalRegisterJS {
 
     private static final Map<String, Object> register = new HashMap<>();
 
@@ -81,4 +83,10 @@ public class ANTEGlobalRegisterJS {
         }
     }
 
+    @ApiInternal
+    public static void reset() {
+        synchronized (register) {
+            register.clear();
+        }
+    }
 }

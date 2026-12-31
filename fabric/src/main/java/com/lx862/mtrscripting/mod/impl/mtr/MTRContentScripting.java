@@ -5,7 +5,6 @@ import com.lx862.mtrscripting.core.util.ScriptDataStore;
 import com.lx862.mtrscripting.mod.gui.hud.MTRScriptDebugOverlay;
 import com.lx862.mtrscripting.mod.MTRScriptingModClient;
 import com.lx862.mtrscripting.mod.impl.mtr.util.ante.ANTEComponentUtilJS;
-import com.lx862.mtrscripting.mod.impl.mtr.util.ante.ANTEGlobalRegisterJS;
 import com.lx862.mtrscripting.mod.impl.mtr.util.ante.ANTESoundHelperJS;
 import com.lx862.mtrscripting.mod.impl.mtr.util.ante.ANTETickableSoundJS;
 import com.lx862.mtrscripting.mod.impl.mtr.eyecandy.config.ante.ConfigResponder;
@@ -61,7 +60,6 @@ public class MTRContentScripting {
             // ANTE Utils
             parsedScript.exposeClass("SoundHelper", ANTESoundHelperJS.class);
             parsedScript.exposeClass("TickableSound", ANTETickableSoundJS.class);
-            parsedScript.exposeClass("GlobalRegister", ANTEGlobalRegisterJS.class);
             parsedScript.exposeClass("ComponentUtil", ANTEComponentUtilJS.class);
         });
 

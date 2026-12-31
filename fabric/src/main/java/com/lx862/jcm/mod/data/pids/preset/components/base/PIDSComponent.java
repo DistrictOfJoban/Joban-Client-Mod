@@ -1,12 +1,11 @@
 package com.lx862.jcm.mod.data.pids.preset.components.base;
 
 import com.google.gson.JsonObject;
-import com.lx862.jcm.mod.data.pids.preset.PIDSContext;
+import com.lx862.jcm.mod.data.pids.preset.PIDSPresetBase;
 import com.lx862.jcm.mod.data.pids.preset.components.*;
 import com.lx862.jcm.mod.render.RenderHelper;
 import org.mtr.mapping.holder.Direction;
 import org.mtr.mapping.mapper.GraphicsHolder;
-import org.mtr.mapping.mapper.GuiDrawing;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -43,17 +42,16 @@ public abstract class PIDSComponent implements RenderHelper {
         this.height = height;
     }
 
-    public boolean canRender(PIDSContext context) {
+    public boolean canRender(PIDSPresetBase.PIDSDrawContext context) {
         return true;
     }
 
     /**
      * Called to render the component
      * @param graphicsHolder The provided graphicsHolder
-     * @param guiDrawing guiDrawing, this may be null if not rendered in a 2D context (e.g. GUI Screen)
-     * @param facing The direction where the component should be rendered, null if in a 2D context.
+     * @param facing The direction where the component should be rendered.
      */
-    public abstract void render(GraphicsHolder graphicsHolder, GuiDrawing guiDrawing, Direction facing, PIDSContext context);
+    public abstract void render(GraphicsHolder graphicsHolder, Direction facing, PIDSPresetBase.PIDSDrawContext context);
 
     public static PIDSComponent parse(JsonObject jsonObject) {
         String name = jsonObject.get("component").getAsString();

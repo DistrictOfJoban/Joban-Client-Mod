@@ -23,7 +23,9 @@ public class RVPIDSSILRenderer<T extends PIDSBlockEntity> extends PIDSRenderer<T
             graphicsHolder1.rotateXDegrees(22.5f);
         });
 
-        pidsPreset.render(blockEntity, graphicsHolder, storedMatrixTransformations, world, blockEntity.getPos2(), facing, targetPlatformIds, arrivals, rowHidden, tickDelta, 0, 0, 136, 76, light);
+        PIDSPresetBase.PIDSDrawContext drawContext = new PIDSPresetBase.PIDSDrawContext(blockEntity, graphicsHolder, storedMatrixTransformations, world, blockEntity.getPos2(), facing, targetPlatformIds, arrivals, rowHidden, tickDelta, 0, 0, 136, 76, light);
+        pidsPreset.update(drawContext);
+        pidsPreset.draw(drawContext);
     }
 
     @Override

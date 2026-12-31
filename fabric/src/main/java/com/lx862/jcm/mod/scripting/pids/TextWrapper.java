@@ -374,7 +374,7 @@ public class TextWrapper extends PIDSDrawCall<TextWrapper> {
                         texts.add(getFormattedText(curLine.toString()));
                     }
                 } else {
-                    texts.add(getFormattedText(this.textContent));
+                    texts.add(originalText);
                 }
 
                 if(this.overflowMode == 4 && actualW > this.w) { // Marquee

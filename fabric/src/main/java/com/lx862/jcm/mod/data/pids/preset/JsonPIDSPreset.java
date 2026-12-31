@@ -4,7 +4,6 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.lx862.jcm.mod.Constants;
 import com.lx862.jcm.mod.JCMClient;
-import com.lx862.jcm.mod.block.entity.PIDSBlockEntity;
 import com.lx862.jcm.mod.data.KVPair;
 import com.lx862.jcm.mod.data.pids.preset.components.*;
 import com.lx862.jcm.mod.data.pids.preset.components.base.PIDSComponent;
@@ -15,10 +14,8 @@ import com.lx862.jcm.mod.render.text.TextAlignment;
 import com.lx862.jcm.mod.data.pids.TextOverflowMode;
 import com.lx862.jcm.mod.data.pids.TextTranslationMode;
 import org.mtr.core.operation.ArrivalResponse;
-import org.mtr.libraries.it.unimi.dsi.fastutil.longs.LongImmutableList;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import org.mtr.mapping.holder.*;
-import org.mtr.mapping.mapper.GraphicsHolder;
 import org.mtr.mod.data.IGui;
 import org.mtr.mod.render.MainRenderer;
 import org.mtr.mod.render.QueuedRenderLayer;
@@ -71,27 +68,27 @@ public class JsonPIDSPreset extends PIDSPresetBase {
         final boolean showClock = rootJsonObject.has("showClock") && rootJsonObject.get("showClock").getAsBoolean();
         final boolean topPadding = !rootJsonObject.has("topPadding") ? true : rootJsonObject.get("topPadding").getAsBoolean();
         final boolean hidePlatform = rootJsonObject.has("hidePlatform") && rootJsonObject.get("hidePlatform").getAsBoolean();
-        final int textColor = rootJsonObject.has("color") ? (int)Long.parseLong(rootJsonObject.get("color").getAsString(), 16) : ARGB_BLACK;
+        final int textColor = rootJsonObject.has("color") ? (int) Long.parseLong(rootJsonObject.get("color").getAsString(), 16) : ARGB_BLACK;
 
-        if(background == null) throw new IllegalArgumentException("A JSON PIDS Preset must have background set!");
+        if (background == null) throw new IllegalArgumentException("A JSON PIDS Preset must have background set!");
         JCMClient.getMcMetaManager().load(background);
 
         final boolean[] rowHidden;
         List<String> blackList = new ArrayList<>();
 
-        if(rootJsonObject.has("hideRow")) {
+        if (rootJsonObject.has("hideRow")) {
             JsonArray arr = rootJsonObject.getAsJsonArray("hideRow");
             rowHidden = new boolean[arr.size()];
-            for(int i = 0; i < arr.size(); i++) {
+            for (int i = 0; i < arr.size(); i++) {
                 rowHidden[i] = arr.get(i).getAsBoolean();
             }
         } else {
             rowHidden = new boolean[]{};
         }
 
-        if(rootJsonObject.has("blacklist")) {
+        if (rootJsonObject.has("blacklist")) {
             JsonArray arr = rootJsonObject.getAsJsonArray("blacklist");
-            for(int i = 0; i < arr.size(); i++) {
+            for (int i = 0; i < arr.size(); i++) {
                 blackList.add(arr.get(i).getAsString());
             }
         }
@@ -100,24 +97,24 @@ public class JsonPIDSPreset extends PIDSPresetBase {
     }
 
     @Override
-    public void render(PIDSBlockEntity be, GraphicsHolder graphicsHolder, StoredMatrixTransformations storedMatrixTransformations, World world, BlockPos pos, Direction facing, LongImmutableList targetPlatformIds, ObjectArrayList<ArrivalResponse> arrivals, boolean[] rowHidden, float tickDelta, int x, int y, int width, int height, int light) {
+    public void draw(PIDSDrawContext context) {
+        final int headerHeight = topPadding ? HEADER_HEIGHT : 0;
+        final int startX = PIDS_MARGIN;
+        final int contentWidth = context.width() - (PIDS_MARGIN * 2);
+        final int contentHeight = context.height() - headerHeight - 3;
+        StoredMatrixTransformations transformation = context.transformation().copy();
+
+        List<PIDSComponent> components = getComponents(context.arrivals(), context.blockEntity().getCustomMessages(), rowHidden, context.x(), context.y(), contentWidth, contentHeight, context.blockEntity().getRowAmount(), context.blockEntity().platformNumberHidden());
         MainRenderer.scheduleRender(QueuedRenderLayer.TEXT, (graphicsHolderNew, offset) -> {
-//            graphicsHolderNew.push(); // Applied with storedMatrixTransformations.transform
-            storedMatrixTransformations.transform(graphicsHolderNew, offset);
+//            graphicsHolderNew.push(); // Applied with transformation.transform
+            transformation.transform(graphicsHolderNew, offset);
             graphicsHolderNew.scale(PIDSPresetBase.BASE_SCALE, PIDSPresetBase.BASE_SCALE, PIDSPresetBase.BASE_SCALE);
-            int headerHeight = topPadding ? HEADER_HEIGHT : 0;
-            int startX = PIDS_MARGIN;
-            int contentWidth = width - (PIDS_MARGIN * 2);
-            int contentHeight = height - headerHeight - 3;
 
             // Draw Background
             graphicsHolderNew.createVertexConsumer(RenderLayer.getText(background));
-            RenderHelper.drawTexture(graphicsHolderNew, background, x, y, 0, width, height, facing, ARGB_WHITE, MAX_RENDER_LIGHT);
+            RenderHelper.drawTexture(graphicsHolderNew, background, context.x(), context.y(), 0, context.width(), context.height(), context.facing(), ARGB_WHITE, MAX_RENDER_LIGHT);
 
             graphicsHolderNew.translate(startX, 0, -0.05);
-
-            List<PIDSComponent> components = getComponents(arrivals, be.getCustomMessages(), rowHidden, x, y, contentWidth, contentHeight, be.getRowAmount(), be.platformNumberHidden());
-            PIDSContext pidsContext = new PIDSContext(world, pos, be.getCustomMessages(), arrivals, tickDelta);
 
             // Texture
             BatchedTextRenderer.beginBatch(graphicsHolderNew);
@@ -125,7 +122,7 @@ public class JsonPIDSPreset extends PIDSPresetBase {
             for(PIDSComponent component : components) {
                 graphicsHolderNew.translate(0, 0, -0.02);
                 graphicsHolderNew.push();
-                component.render(graphicsHolderNew, null, facing, pidsContext);
+                component.render(graphicsHolderNew, context.facing(), context);
                 graphicsHolderNew.pop();
             }
             graphicsHolderNew.pop();

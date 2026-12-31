@@ -2,12 +2,11 @@ package com.lx862.jcm.mod.data.pids.preset.components;
 
 import com.google.gson.JsonObject;
 import com.lx862.jcm.mod.data.KVPair;
-import com.lx862.jcm.mod.data.pids.preset.PIDSContext;
+import com.lx862.jcm.mod.data.pids.preset.PIDSPresetBase;
 import com.lx862.jcm.mod.data.pids.preset.components.base.PIDSComponent;
 import com.lx862.jcm.mod.data.pids.preset.components.base.TextComponent;
 import org.mtr.mapping.holder.Direction;
 import org.mtr.mapping.mapper.GraphicsHolder;
-import org.mtr.mapping.mapper.GuiDrawing;
 import org.mtr.mapping.mapper.WorldHelper;
 
 public class StaticCustomMessageComponent extends TextComponent {
@@ -18,12 +17,12 @@ public class StaticCustomMessageComponent extends TextComponent {
     }
 
     @Override
-    public void render(GraphicsHolder graphicsHolder, GuiDrawing guiDrawing, Direction facing, PIDSContext context) {
-        drawText(graphicsHolder, guiDrawing, facing, parsePIDSVariable(text, context));
+    public void render(GraphicsHolder graphicsHolder, Direction facing, PIDSPresetBase.PIDSDrawContext context) {
+        drawText(graphicsHolder, facing, parsePIDSVariable(text, context));
     }
 
     @Override
-    public boolean canRender(PIDSContext context) {
+    public boolean canRender(PIDSPresetBase.PIDSDrawContext context) {
         return !text.isEmpty();
     }
 
@@ -31,14 +30,14 @@ public class StaticCustomMessageComponent extends TextComponent {
         return new StaticCustomMessageComponent(x, y, width, height, new KVPair(jsonObject));
     }
 
-    public static String parsePIDSVariable(String str, PIDSContext context) {
-        long time = WorldHelper.getTimeOfDay(context.world) + 6000;
+    public static String parsePIDSVariable(String str, PIDSPresetBase.PIDSDrawContext context) {
+        long time = WorldHelper.getTimeOfDay(context.world()) + 6000;
         long hours = time / 1000;
         long minutes = Math.round((time - (hours * 1000)) / 16.8);
         String timeString = String.format("%02d:%02d", hours % 24, minutes % 60);
-        String weatherString = context.world.isRaining() ? "Raining" : context.world.isThundering() ? "Thundering" : "Sunny";
-        String weatherChinString = context.world.isRaining() ? "下雨" : context.world.isThundering() ? "雷暴" : "晴天";
-        int worldDay = (int) (WorldHelper.getTimeOfDay(context.world) / 24000L);
+        String weatherString = context.world().isRaining() ? "Raining" : context.world().isThundering() ? "Thundering" : "Sunny";
+        String weatherChinString = context.world().isRaining() ? "下雨" : context.world().isThundering() ? "雷暴" : "晴天";
+        int worldDay = (int) (WorldHelper.getTimeOfDay(context.world()) / 24000L);
         String timeGreetings;
 
         if (time >= 6000 & time <= 12000) {
@@ -51,9 +50,9 @@ public class StaticCustomMessageComponent extends TextComponent {
 
         int playerInWorld;
         #if LOADER == "forge"
-            playerInWorld = context.world.data.players().size();
+            playerInWorld = context.world().data.players().size();
         #else
-            playerInWorld = context.world.data.getPlayers().size();
+            playerInWorld = context.world().data.getPlayers().size();
         #endif
 
         return str.replace("{time}", timeString)
