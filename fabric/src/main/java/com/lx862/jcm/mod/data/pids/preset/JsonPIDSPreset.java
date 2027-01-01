@@ -104,7 +104,7 @@ public class JsonPIDSPreset extends PIDSPresetBase {
         final int contentHeight = context.height() - headerHeight - 3;
         StoredMatrixTransformations transformation = context.transformation().copy();
 
-        List<PIDSComponent> components = getComponents(context.arrivals(), context.blockEntity().getCustomMessages(), rowHidden, context.x(), context.y(), contentWidth, contentHeight, context.blockEntity().getRowAmount(), context.blockEntity().platformNumberHidden());
+        List<PIDSComponent> components = getComponents(context.arrivals(), context.blockEntity().getCustomMessages(), context.rowHidden(), context.x(), context.y(), contentWidth, contentHeight, context.blockEntity().getRowAmount(), context.blockEntity().platformNumberHidden());
         MainRenderer.scheduleRender(QueuedRenderLayer.TEXT, (graphicsHolderNew, offset) -> {
 //            graphicsHolderNew.push(); // Applied with transformation.transform
             transformation.transform(graphicsHolderNew, offset);
