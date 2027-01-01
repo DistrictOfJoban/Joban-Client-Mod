@@ -6,6 +6,9 @@ This release focuses on more bug fixes and minor QOL.
 - Dashboard tooltip now shows siding acceleration/deceleration.
 - Fix JSON PIDS Preset potentially crashing the game.
 
+## Scripting
+- Allow passing a parameter set of `x: float, y: float, z: float` to `QuadDrawCall.cornerX` methods, instead of always needing to wrap in a Vector3f.
+
 ## Translations
 Translations for JCM is now hosted on [ZiYue's Weblate](https://weblate.ziyuesinicization.site/projects/joban-client-mod/)
 
