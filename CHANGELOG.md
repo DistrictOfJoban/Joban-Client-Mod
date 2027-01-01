@@ -1,8 +1,9 @@
 # JCM v2.3.3 for MTR 4.0.5 has been released!
 
-This release focuses on more bug fixes!
+This release focuses on more bug fixes and minor QOL.
 
 ## General
+- Dashboard tooltip now shows siding acceleration/deceleration.
 - Fix JSON PIDS Preset potentially crashing the game.
 
 ## Translations

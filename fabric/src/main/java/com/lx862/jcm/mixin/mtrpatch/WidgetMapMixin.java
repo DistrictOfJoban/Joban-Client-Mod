@@ -3,6 +3,8 @@ package com.lx862.jcm.mixin.mtrpatch;
 import com.lx862.jcm.mod.config.JCMClientConfig;
 import com.lx862.jcm.mod.util.TextUtil;
 import org.mtr.core.data.*;
+import org.mtr.core.data.Position;
+import org.mtr.core.tool.Vector;
 import org.mtr.mapping.holder.*;
 import org.mtr.mapping.mapper.GuiDrawing;
 import org.mtr.mapping.mapper.TextHelper;
@@ -74,12 +76,18 @@ public class WidgetMapMixin {
         final MutableText valueMaxVehicles = TextUtil.literal(siding.getIsUnlimited() ? "Unlimited" : String.valueOf(siding.getMaxVehicles())).formatted(siding.getIsUnlimited() ? TextFormatting.GREEN : TextFormatting.WHITE);
         final MutableText keyManual = TextUtil.literal("Manual: ").formatted(TextFormatting.GOLD);
         final MutableText valueManual = TextUtil.literal("Yes").formatted(TextFormatting.GREEN);
+        final MutableText keyAccel = TextUtil.literal("Acceleration: ").formatted(TextFormatting.GOLD);
+        final MutableText valueAccel = TextUtil.literal(String.format("%.1f km/h/s", siding.getAcceleration()*1000*1000*3.6)).formatted(TextFormatting.WHITE);
+        final MutableText keyDecel = TextUtil.literal("Deceleration: ").formatted(TextFormatting.GOLD);
+        final MutableText valueDecel = TextUtil.literal(String.format("%.1f km/h/s", siding.getDeceleration()*1000*1000*3.6)).formatted(TextFormatting.WHITE);
 
         final List<MutableText> tooltipComponents = new ArrayList<>();
         tooltipComponents.add(platformText);
         tooltipComponents.add(TextHelper.append(keyVehicleLength, valueVehicleLength));
         tooltipComponents.add(TextHelper.append(keyRailLength, valueRailLength));
         tooltipComponents.add(TextHelper.append(keyMaxVehicles, valueMaxVehicles));
+        tooltipComponents.add(TextHelper.append(keyAccel, valueAccel));
+        tooltipComponents.add(TextHelper.append(keyDecel, valueDecel));
 
         if(siding.getIsManual()) {
             tooltipComponents.add(TextHelper.append(keyManual, valueManual));
