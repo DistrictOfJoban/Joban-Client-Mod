@@ -8,6 +8,9 @@ public class JSUtil {
         if(str.startsWith("./")) {
             return ScriptResourceUtil.idr(str.substring(2));
         }
+        if(str.startsWith("../")) {
+            return ScriptResourceUtil.idr(str);
+        }
         return ScriptResourceUtil.id(str);
     }
 }

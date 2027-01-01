@@ -7,6 +7,7 @@ This release focuses on more bug fixes and minor QOL.
 - Fix JSON PIDS Preset potentially crashing the game.
 
 ## Scripting
+- Directory traversal at the beginning of a resource path (`../`) is now interpreted as a relative path instead of absolute, reducing the need for `Resources.idr()`.
 - Allow passing a parameter set of `x: float, y: float, z: float` to `QuadDrawCall.cornerX` methods, instead of always needing to wrap in a Vector3f.
 
 ## Translations
