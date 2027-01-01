@@ -81,7 +81,7 @@ public class PIDSWrapper {
     }
 
     public boolean isRowHidden(int i) {
-        if(i >= rowHidden.length) {
+        if(i < 0 || i >= rowHidden.length) {
             return false;
         } else {
             return rowHidden[i];
@@ -89,7 +89,7 @@ public class PIDSWrapper {
     }
 
     public @ValueNullable String getCustomMessage(int i) {
-        return i >= customMessages.length ? null : customMessages[i];
+        return i < 0 || i >= customMessages.length ? null : customMessages[i];
     }
 
     public boolean isPlatformNumberHidden() {

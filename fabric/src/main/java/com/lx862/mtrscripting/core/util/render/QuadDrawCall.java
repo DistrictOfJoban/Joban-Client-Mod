@@ -40,11 +40,27 @@ public class QuadDrawCall extends RenderDrawCall<QuadDrawCall> {
     }
 
     public QuadDrawCall quad(ScriptVector3f pos1, ScriptVector3f pos2, ScriptVector3f pos3, ScriptVector3f pos4) {
-        corner1(pos1);
-        corner2(pos2);
-        corner3(pos3);
-        corner4(pos4);
+        this.corner1(pos1);
+        this.corner2(pos2);
+        this.corner3(pos3);
+        this.corner4(pos4);
         return this;
+    }
+
+    public QuadDrawCall corner1(float x, float y, float z) {
+        return this.corner1(new ScriptVector3f(x, y, z));
+    }
+
+    public QuadDrawCall corner2(float x, float y, float z) {
+        return this.corner2(new ScriptVector3f(x, y, z));
+    }
+
+    public QuadDrawCall corner3(float x, float y, float z) {
+        return this.corner3(new ScriptVector3f(x, y, z));
+    }
+
+    public QuadDrawCall corner4(float x, float y, float z) {
+        return this.corner4(new ScriptVector3f(x, y, z));
     }
 
     public QuadDrawCall corner1(ScriptVector3f pos) {

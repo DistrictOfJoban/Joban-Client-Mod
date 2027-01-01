@@ -19,18 +19,19 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public class RenderLiftsMixin {
     @Inject(method = "lambda$render$3", at = @At("HEAD"), cancellable = true)
     private static void jsblock$liftFrustumCulling(Lift lift, PositionAndRotation absolutePositionAndRotation, Vec3d camera, MinecraftClientData.LiftWrapper liftWrapper, OcclusionCullingInstance occlusionCullingInstance, CallbackInfoReturnable<Runnable> cir) {
-        if(JCMClientConfig.INSTANCE.mtrPatch.enableLiftFrustumCulling.value()) {
+        /* Riding escape hatch: MTR gates the WHOLE lift block —
+           VehicleRidingMovement.startRiding, floor checks and movePlayer —
+           on liftWrapper.shouldRender. The vehicle path has this override;
+           without it a riding player who looks away in third person was
+           frozen mid-shaft while lift.tick() kept moving the car. Skip the
+           culling pass (and its bounds computation) while riding this lift. */
+        if(JCMClientConfig.INSTANCE.mtrPatch.enableLiftFrustumCulling.value() && !VehicleRidingMovement.isRiding(lift.getId())) {
             double longestDimension = Math.max(lift.getHeight(), Math.max(lift.getWidth(), lift.getDepth()));
             Vec3d startVector = new Vec3d(absolutePositionAndRotation.position.x - longestDimension, absolutePositionAndRotation.position.y - longestDimension, absolutePositionAndRotation.position.z - longestDimension);
             Vec3d endVector = new Vec3d(absolutePositionAndRotation.position.x + longestDimension, absolutePositionAndRotation.position.y + longestDimension, absolutePositionAndRotation.position.z + longestDimension);
 
             Box zbx = new Box(startVector.getX(), startVector.getY(), startVector.getZ(), endVector.getX(), endVector.getY(), endVector.getZ());
-            /* Riding escape hatch: MTR gates the WHOLE lift block —
-               VehicleRidingMovement.startRiding, floor checks and movePlayer —
-               on liftWrapper.shouldRender. The vehicle path has this override;
-               without it a riding player who looks away in third person was
-               frozen mid-shaft while lift.tick() kept moving the car. */
-            if(!LoaderImplClient.isFrustumVisible(zbx) && !VehicleRidingMovement.isRiding(lift.getId())) {
+            if(!LoaderImplClient.isFrustumVisible(zbx)) {
                 cir.setReturnValue(() -> liftWrapper.shouldRender = false);
             }
         }

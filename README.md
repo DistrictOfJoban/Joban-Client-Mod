@@ -44,4 +44,4 @@
 
 ## 上游与许可
 
-基于 [Joban Client Mod v2.3.2](https://github.com/DistrictOfJoban/Joban-Client-Mod)，感谢 AmberFrost 及全体上游贡献者、[Minecraft Transit Railway](https://github.com/Jonafanho/Minecraft-Transit-Railway)（jonafanho）与 [MAGIC MTR Addon](https://github.com/JustN00ne/magic-mtr)（JustNoone）。本分支由晏阳技术组维护，使用 [MIT License](LICENSE)。
+基于 [Joban Client Mod v2.3.3](https://github.com/DistrictOfJoban/Joban-Client-Mod)，感谢 AmberFrost 及全体上游贡献者、[Minecraft Transit Railway](https://github.com/Jonafanho/Minecraft-Transit-Railway)（jonafanho）与 [MAGIC MTR Addon](https://github.com/JustN00ne/magic-mtr)（JustNoone）。本分支由晏阳技术组维护，使用 [MIT License](LICENSE)。

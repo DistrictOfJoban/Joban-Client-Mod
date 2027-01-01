@@ -1,5 +1,16 @@
 # 更新日志 / Changelog
 
+## 2.3.3-1.0.17-mtr4.0.x 系列（与 port/mtr-4.1.0 的 mtr4.1.x 系列同一 Release：v2.3.3-1.0.17）
+
+- **【同步上游 JCM v2.3.3】**：
+  - **重要修复 / JSON PIDS 预设崩溃（自 2.3.2 引入）**：`JsonPIDSPreset.draw` 曾误用预设自身的 `hideRow` 字段（长度可为 0 或小于 PIDS 行数）索引 `rowHidden[i]`，绘制 JSON 预设时抛出 `ArrayIndexOutOfBoundsException`。现改为使用 `context.rowHidden()`（由 `PIDSRenderer` 按方块行数合并预设 `isRowHidden` 与方块实体隐藏行的数组），并在 `getComponents`、`isRowHidden`、`PIDSWrapper.isRowHidden/getCustomMessage` 增加正负越界防护，修复崩溃并消除同类数组越界风险。
+  - **电梯剔除**：`RenderLiftsMixin` 的 `enableLiftFrustumCulling` 在玩家正乘坐该电梯时跳过剔除（`!VehicleRidingMovement.isRiding(lift.getId())`），避免第三人称视角移开时玩家卡在井道中；保留原有本地仅本地玩家/乘坐守卫逻辑。
+  - **仪表盘提示**：`WidgetMapMixin` 的侧线（Siding）提示新增 `Acceleration` / `Deceleration` 两项（`km/h/s`，换算 `×1000×1000×3.6`），Fabric / Forge 双端同步。
+  - **脚本 API**：`QuadDrawCall.corner1/2/3/4` 新增 `(float x, float y, float z)` 重载，可直接传坐标而无需包装 `Vector3f`；`quad()` 改用 `this.cornerX(...)` 链式调用。`JSUtil.parseId` 新增 `../` 开头路径按相对资源解析（`ScriptResourceUtil.idr`），与 `./` 一致；并修正本地 `./` 分支误截末尾字符的问题（改为 `substring(2)`，与上游一致）。
+  - **翻译**：同步 `ja_jp.json` 的 2.3.3 更新（感叹号、`itemGroup.jsblock.main`、`hide_players_in_vehicle` 等键），保留本地新增键。
+- **【ABI / API 审查】**：原生 ABI 版本与布局未变（main 为 ABI 17，`JcmPidsSnapshot` 104 字节、`row_hidden_bits` 位图与 `Pids::is_row_hidden` 越界检查保持一致；无与 JSON PIDS 预设同源的越界崩溃）。本次加固让 Java/JS 侧 `PIDSWrapper` 对负数/超大索引与 C++ ABI 的边界行为一致（返回 false / null），并让 PIDS 预设组件对不完整的上下文数组容错。
+- **【验证】**：`build`（6 个 MC 版本 × Fabric / Forge）编译通过；`Release Build`（含 natives / API coverage audit / verify_jar）与 `Server Smoke Test` 通过。
+
 ## 2.3.2-1.0.16-mtr4.0.x 系列（与 port/mtr-4.1.0 的 mtr4.1.x 系列同一 Release：v2.3.2-1.0.16）
 
 - **【同步上游 JCM v2.3.2】**：
