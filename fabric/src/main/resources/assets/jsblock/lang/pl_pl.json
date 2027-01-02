@@ -1,1 +1,9 @@
-{}
+{
+    "block.jsblock.apg_door_drl": "Automatyczne bramki peronowe (warianty linii Disneyland Resorts)",
+    "block.jsblock.apg_glass_drl": "Automatyczne bramki peronowe (warianty linii Disneyland Resorts)",
+    "block.jsblock.apg_glass_end_drl": "Automatyczne bramki peronowe (warianty linii Disneyland Resorts)",
+    "block.jsblock.auto_iron_door": "Automatyczne drzwi żelazne",
+    "block.jsblock.block.rv_pids_pole": "Należy umieścić na górze istniejącego ekranu informacyjnego platformy Railway Vision",
+    "block.jsblock.buffer_stop": "Bufor (typ linii East Rail)",
+    "block.jsblock.butterfly_light": "Wskaźnik zamknięcia drzwi (światło motylkowe)"
+}
